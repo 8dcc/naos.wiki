@@ -1,3 +1,8 @@
 **Welcome to the fs-os wiki!**
 
-The main purpose of this wiki is to document how the kernel and OS works, *hopefully* removing some comments from the code. Everything in the wiki is going to be based on my knowledge and my (little) experience, so expect some wrong or incomplete explanations. The goal is to have an accurate wiki that helps understand how everything works, so feel free to create [an issue](https://github.com/fs-os/fs-os/blob/main/CONTRIBUTING.md) if you want to suggest a change to this wiki.
+The main purpose of this wiki is to document how the kernel and OS works, *hopefully*
+removing some comments from the code. Everything in the wiki is going to be based on
+my knowledge and my (little) experience, so expect some wrong or incomplete
+explanations. The goal is to have an accurate wiki that helps understand how
+everything works, so feel free to create [an issue](https://github.com/fs-os/fs-os/blob/main/CONTRIBUTING.md)
+if you want to suggest a change to this wiki.
