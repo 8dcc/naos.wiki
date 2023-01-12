@@ -48,9 +48,9 @@ which loads the [Global Descriptor Table](https://wiki.osdev.org/GDT) we allocat
 that same file, using the `lgdt` assembly instruction.
 
 #### GDT
-The GDT contains information about memory sectors. It contains its Base (Address in
-memory), its Limit (Size in bytes - 1), the following flags:
-- The first 4 bits of first byte correspond to the **Present**, **Privilege** and
+The GDT contains information about memory segments. The GDT entry structure is a bit complex, and you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor). The entry struct contains the segment's Base (Address in
+memory), its Limit (Size in bytes - 1) and the following flags:
+- The first 4 bits of first byte (first flag byte starting from the entry address, from the top) correspond to the **Present**, **Privilege** and
   **Type** flags.
     - The first **Present** byte is 1 if the segment is used.
     - The **Privilege** field is 2 bits (00) and represents the ring (in our case
@@ -77,3 +77,6 @@ Note that the **type flags** change depending on our **type bit**. If if instead
 "Code", the segment is set to "Data", the flags would be **Direction** and
 **Writable** instead of **Conforming** and **Readable**.
 
+We will need to fill the GDT with different entries with that structure. The first item of the GDT is the **Null Descriptor**. All the bytes are set to 0, but it doesn't really matter as long as the **Present bit** is 0. Next is the [kernel code](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L13-L19) descriptor and [kernel data](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L20-L26) descriptor. We could add more descriptors (userspace, task state, etc.), but for now we don't need them.
+
+However, the `lgdt` instruction doesn't want the GDT address, but the address of a [GDT descriptor](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L29-L31) struct containing the GDT size minus 1 and the GDT address. To get the GDT size, we put a label on top of the struct and another one at the bottom, and we calculate the difference between the 2. We also need to [set the last bit](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L68-L72) of the `cr0` register to 1, and do a [far jump](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L74-L76), which is just a jump to another segment. We do this jump specifying the segment (kernel code) and the offset, in this case the label bellow.
