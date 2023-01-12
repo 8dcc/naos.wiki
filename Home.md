@@ -6,3 +6,8 @@ my knowledge and my (little) experience, so expect some wrong or incomplete
 explanations. The goal is to have an accurate wiki that helps understand how
 everything works, so feel free to create [an issue](https://github.com/fs-os/fs-os/blob/main/CONTRIBUTING.md)
 if you want to suggest a change to this wiki.
+
+You can clone the wiki with:
+```bash
+git clone git@github.com:fs-os/fs-os.wiki.git
+```
