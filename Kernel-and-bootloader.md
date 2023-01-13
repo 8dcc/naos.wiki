@@ -153,13 +153,15 @@ is just a piece of code that the CPU jumps to when that exception occurs. This
 exceptions are defined in [src/kernel/idt_asm.asm](https://github.com/fs-os/fs-os/blob/31fabf5ca3d606b1a149077d29a4c4cd5e0f1fcb/src/kernel/idt_asm.asm#L28-L29) (See [`handle_exception()`](https://github.com/fs-os/fs-os/blob/41d1d00d58b0e59ee2a6c8270fe08325e3c3f085/src/kernel/exceptions.c#L29-L30))
 and are specified to the IDT in [src/kernel/idt.c](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L85-L106).
 
-Inside that same file you can also see a function called [`pic_remap`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L38-L40).
+Inside that same file you can also see a function called [`pic_remap`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L38-L40).
 PIC stands for [Programmable Interrupt Controller](https://wiki.osdev.org/PIC). We
 use the PIC to remap hardware interrupts because by default, they overlap with CPU
 exceptions (IRQs start at interrupt `0x08`, which is the `double fault` CPU
-exception). We will remap the first 8 IRQs from `0x08..0x0F` to `0x20..0x28`, and we
-do this by writing to specific [IO ports](https://wiki.osdev.org/Port_IO) using
+exception). We will remap the first 8 IRQs from `0x08..0x0F` to `0x20..0x28`, and the other 8 IRQs (from the 2nd PIC) from `0x70..0x77` to `0x40..0x47`.
+We do this by writing to specific [IO ports](https://wiki.osdev.org/Port_IO) using
 [`io_outb`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/io.asm#L43-L59).
+
+Now that we have remapped those IRQs, we can add some ISRs for things like the [PIT](#PIT) ([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the keyboard. For this we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113) just like we did for the CPU exceptions, but with the new positions we just remapped (PIT: 32, Keyboard: 33, etc.). We also add a [generic ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt_asm.asm#L62-L77) for the [unused IRQs](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L116-L120). We need a different ISR for the master and the slave, since the way of re-enabling the interrupts (which is the only thing this ISRs do) is different on the master and on the slave.
 
 Once we have the IDT filled and the IRQs remapped, we can **load** the IDT using the
 `lidt` assembly instruction. Just like with [`lgdt`](#GDT), we can't use the IDT
@@ -185,3 +187,4 @@ func:
     mov     ecx, [ebx]
 ```
 
+After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L125-L126) assembly instruction to enable the hardware interrupts (For example for the [PIT](#PIT)).
