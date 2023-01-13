@@ -150,7 +150,7 @@ present (valid) or not. Many elements can cause interrupts of different types:
 Each of this interrupts, have a number (the index on the IDT), and that entry of the
 IDT is used to indicate the interrupt service routine (ISR) for that interrupt, which
 is just a piece of code that the CPU jumps to when that exception occurs. This
-exceptions are defined in [src/kernel/exceptions_asm.asm](https://github.com/fs-os/fs-os/blob/41d1d00d58b0e59ee2a6c8270fe08325e3c3f085/src/kernel/exceptions_asm.asm#L17-L18) (See [`handle_exception()`](https://github.com/fs-os/fs-os/blob/41d1d00d58b0e59ee2a6c8270fe08325e3c3f085/src/kernel/exceptions.c#L29-L30))
+exceptions are defined in [src/kernel/idt_asm.asm](https://github.com/fs-os/fs-os/blob/31fabf5ca3d606b1a149077d29a4c4cd5e0f1fcb/src/kernel/idt_asm.asm#L28-L29) (See [`handle_exception()`](https://github.com/fs-os/fs-os/blob/41d1d00d58b0e59ee2a6c8270fe08325e3c3f085/src/kernel/exceptions.c#L29-L30))
 and are specified to the IDT in [src/kernel/idt.c](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L85-L106).
 
 Inside that same file you can also see a function called [`pic_remap`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L38-L40).
