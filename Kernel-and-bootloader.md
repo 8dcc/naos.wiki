@@ -104,7 +104,8 @@ the function. From the multiboot standard:
 
 The bootloader (limine in our case) should load this multiboot information struct
 into `ebx`, so we can pass it to the C function as a `Multiboot*` (Pointer to a
-multiboot info struct). This structure is defined in [`src/kernel/include/kernel/multiboot.h`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/include/kernel/multiboot.h).
+multiboot info struct). This structure is defined in
+[`src/kernel/include/kernel/multiboot.h`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/include/kernel/multiboot.h).
 For now, we only care about the following elements:
 ```c
 uint32_t flags;             /* Flags indicating what information is available */
@@ -131,7 +132,8 @@ Now we are in the [main kernel function](https://github.com/fs-os/fs-os/blob/0be
 The first thing we have to set up is the IDT, or [Interrupt Descriptor Table](https://wiki.osdev.org/IDT).
 It is similar in structure to the GDT, but instead of segments, this table is used
 for managing [interrupts](https://wiki.osdev.org/Interrupts) and [execptions](https://wiki.osdev.org/Exceptions)
-(which is a type of interrupt on itself). We do this by creating this [descriptor table](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L16-L17)
+(which is a type of interrupt on itself). We do this by creating this [descriptor
+table](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L16-L17)
 containing [entries](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/include/kernel/idt.h#L39-L45)
 that give information about the ISRs ([Interrupt Service Routines](https://wiki.osdev.org/Interrupt_Service_Routines))
 of each interrupt number, plus some other flags and information. This table is 256
@@ -150,25 +152,35 @@ present (valid) or not. Many elements can cause interrupts of different types:
 Each of this interrupts, have a number (the index on the IDT), and that entry of the
 IDT is used to indicate the interrupt service routine (ISR) for that interrupt, which
 is just a piece of code that the CPU jumps to when that exception occurs. This
-exceptions are defined in [src/kernel/idt_asm.asm](https://github.com/fs-os/fs-os/blob/31fabf5ca3d606b1a149077d29a4c4cd5e0f1fcb/src/kernel/idt_asm.asm#L28-L29) (See [`handle_exception()`](https://github.com/fs-os/fs-os/blob/41d1d00d58b0e59ee2a6c8270fe08325e3c3f085/src/kernel/exceptions.c#L29-L30))
+exceptions are defined in [src/kernel/idt_asm.asm](https://github.com/fs-os/fs-os/blob/31fabf5ca3d606b1a149077d29a4c4cd5e0f1fcb/src/kernel/idt_asm.asm#L28-L29)
+(See [`handle_exception()`](https://github.com/fs-os/fs-os/blob/41d1d00d58b0e59ee2a6c8270fe08325e3c3f085/src/kernel/exceptions.c#L29-L30))
 and are specified to the IDT in [src/kernel/idt.c](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L85-L106).
 
 Inside that same file you can also see a function called [`pic_remap`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L38-L40).
 PIC stands for [Programmable Interrupt Controller](https://wiki.osdev.org/PIC). We
 use the PIC to remap hardware interrupts because by default, they overlap with CPU
 exceptions (IRQs start at interrupt `0x08`, which is the `double fault` CPU
-exception). We will remap the first 8 IRQs from `0x08..0x0F` to `0x20..0x28`, and the other 8 IRQs (from the 2nd PIC) from `0x70..0x77` to `0x40..0x47`.
-We do this by writing to specific [IO ports](https://wiki.osdev.org/Port_IO) using
-[`io_outb`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/io.asm#L43-L59).
+exception). We will remap the first 8 IRQs from `0x08..0x0F` to `0x20..0x28`, and the
+other 8 IRQs (from the 2nd PIC) from `0x70..0x77` to `0x40..0x47`. We do this by
+writing to specific [IO ports](https://wiki.osdev.org/Port_IO) using [`io_outb`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/io.asm#L43-L59).
 
-Now that we have remapped those IRQs, we can add some ISRs for things like the [PIT](#PIT) ([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the keyboard. For this we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113) just like we did for the CPU exceptions, but with the new positions we just remapped (PIT: 32, Keyboard: 33, etc.). We also add a [generic ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt_asm.asm#L62-L77) for the [unused IRQs](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L116-L120). We need a different ISR for the master and the slave, since the way of re-enabling the interrupts (which is the only thing this ISRs do) is different on the master and on the slave.
+Now that we have remapped those IRQs, we can add some ISRs for things like the [PIT](#PIT)
+([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the keyboard. For this
+we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113)
+just like we did for the CPU exceptions, but with the new positions we just remapped
+(PIT: 32, Keyboard: 33, etc.). We also add a [generic ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt_asm.asm#L62-L77)
+for the [unused IRQs](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L116-L120).
+We need a different ISR for the master and the slave, since the way of re-enabling
+the interrupts (which is the only thing this ISRs do) is different on the master and
+on the slave.
 
 Once we have the IDT filled and the IRQs remapped, we can **load** the IDT using the
 `lidt` assembly instruction. Just like with [`lgdt`](#GDT), we can't use the IDT
 address directly, we need an IDT descriptor which is declared and [filled](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L81-L83)
 on top of that same `idt_init` function. Just like the GDT, it needs the size of the
 IDT minus 1 (limit) and the IDT address itself (base). Once we have this struct
-filled, we can call the `idt_load` assembly function, which is defined in [`src/kernel/idt_asm.asm`](https://github.com/fs-os/fs-os/blob/05fdbcb26a7e09339a3904a73f80041a83af0224/src/kernel/idt_asm.asm#L7-L16).
+filled, we can call the `idt_load` assembly function, which is defined in
+[`src/kernel/idt_asm.asm`](https://github.com/fs-os/fs-os/blob/05fdbcb26a7e09339a3904a73f80041a83af0224/src/kernel/idt_asm.asm#L7-L16).
 In this function we just dereference the argument and the pointer, and use `lidt`.
 Keep in mind that:
 ```assembly
@@ -187,4 +199,5 @@ func:
     mov     ecx, [ebx]
 ```
 
-After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L125-L126) assembly instruction to enable the hardware interrupts (For example for the [PIT](#PIT)).
+After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L125-L126)
+assembly instruction to enable the hardware interrupts (For example for the [PIT](#PIT)).
