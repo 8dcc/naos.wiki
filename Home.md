@@ -17,5 +17,5 @@ git clone https://github.com/fs-os/fs-os.wiki.git fs-os-wiki
   link to any line of any file, even if the file is later moved in the repo, or the
   file is changed (Because the link indicates the commit when writing). This is
   necessary so each link remains the same over time, but means that the linked
-  version might not be the latest of most updated. Make sure you check the final code
+  version might not be the latest or most updated. Make sure you check the final code
   from the [main branch](https://github.com/fs-os/fs-os/tree/main).
