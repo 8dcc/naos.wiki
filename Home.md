@@ -9,7 +9,7 @@ if you want to suggest a change to this wiki.
 
 You can clone the wiki with:
 ```bash
-git clone git@github.com:fs-os/fs-os.wiki.git
+git clone https://github.com/fs-os/fs-os.wiki.git fs-os-wiki
 ```
 
 ### Notes
