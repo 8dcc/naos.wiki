@@ -10,7 +10,7 @@ the limine configuration from `cfg/limine.cfg`, which specifies the boot protoco
 are using and the path to the kernel binary inside the ISO.
 
 ## Kernel
-#### Multiboot header
+### Multiboot header
 The `src/kernel/boot.asm` file contains the [multiboot header](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/boot.asm#L28-L41)
 (See [specification](https://www.gnu.org/software/grub/manual/multiboot/multiboot.html#OS-image-format))
 with the following [flags](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/boot.asm#L7-L12)
@@ -47,7 +47,7 @@ in that same file (In the `.bss` section) into `ESP`. Then, before calling
 which loads the [Global Descriptor Table](https://wiki.osdev.org/GDT) we allocate on
 that same file, using the `lgdt` assembly instruction.
 
-#### GDT
+### GDT
 The GDT contains information about memory segments. The GDT entry structure is a bit
 complex, and you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor).
 The entry struct contains the segment's Base (Address in memory), its Limit (Size in
@@ -95,7 +95,7 @@ of the `cr0` register to 1, and do a [far jump](https://github.com/fs-os/fs-os/b
 which is just a jump to another segment. We do this jump specifying the segment
 (kernel code) and the offset, in this case the label bellow.
 
-#### Main function
+### Main function
 After loading the GDT from the assembly we can call our main C function,
 `kernel_main`. Before we do this, we need to `push ebx` to the stack as argument for
 the function. From the multiboot standard:
@@ -127,7 +127,7 @@ The `mem_*` fields are used to know how much memory we have, the `framebuffer_*`
 fields are used to check the information of the framebuffer for displaying the
 console, images, etc. (See [framebuffer](#framebuffer)).
 
-#### IDT
+### IDT
 Now we are in the [main kernel function](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/kernel.c#L143).
 The first thing we have to set up is the IDT, or [Interrupt Descriptor Table](https://wiki.osdev.org/IDT).
 It is similar in structure to the GDT, but instead of segments, this table is used
@@ -201,3 +201,41 @@ func:
 
 After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L125-L126)
 assembly instruction to enable the hardware interrupts (For example for the [PIT](#PIT)).
+
+### Heap
+Once we load the IDT, `kernel_main` calls [`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10), which initializes the memory region used for allocating memory. The allocation system is pretty simple: We have a big memory area ([25MiB](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L8)) that is meant for runtime allocation. This memory area ([heap](https://en.wikipedia.org/wiki/Memory_management#HEAP)) is divided into **blocks** of memory that each program requests. To separate this blocks, we use a [8 byte aligned](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L25-L28) **header** struct that stores some information about the current block and the next one (Note: When we talk about headers we are talking about the [`Block`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L10-L16) struct). The structure of the header is the following:
+- `header.ptr`: The address of the actual block of memory we can use. Should be the address of the header plus the size of the header.
+- `header.next`: The address of the next header. Null if it's the last block.
+- `header.sz`: Size of the actual block of memory we can use. Keep in mind that because the headers are 8byte-aligned, if a program requests 100 bytes of data, 104 will be allocated.
+- `header.free`: Byte storing if the block is being used or if it can be used for allocation. Should be replaced by a "flags" byte if we need to check anything else from each bit.
+
+All this `heap_init` function does, is create a block header at the start of our heap ([10MiB mark](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L7)) with a pointer to the block (Header address + size of header), a null pointer as `next` member because it's the last block, a block size of all the remaining heap after the header (Size of heap - size of header) and marked as free.
+
+Once we want to allocate memory at runtime, we can simply call [`heap_alloc`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L23-L24) (libk's [`malloc`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdlib.c#L124-L126) is just a wrapper for `heap_alloc`). What this function does is:
+1. Align the allocation size to 8 bytes so all headers are in the right place.
+2. Traverse the block list from the [current block cursor](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L7) (which is just a pointer to the last used header) until we find a valid block (free block with enough space).
+3. Once we found a valid block, we will need to create a new block header since we are "splitting" the free block. The new block address will be the current block pointer + the 8byte-aligned size we want to allocate.
+4. In that address, write the new block header:
+    - The **block pointer** will be the header address + the size of the header.
+    - The **next** address of the new header will be the old header's **next** member.
+    - The **size** of the new block will be the old free size minus the size we allocated minus the size of the header we are creating.
+    - The **free** byte will be 1, since we are just "shrinking" the old free block.
+5. After writing the new header, we update the block cursor so it points to the new free header we just created.
+6. We update the old header:
+    - The **next** address of the old header will be the address of the new header we just created.
+    - The **size** of the block will be the 8byte-aligned size we just allocated.
+    - The **free** byte is set to 0, since the block is now being used.
+7. We return a pointer to the block (not the header).
+
+If the block is not valid, go to the next one by replacing the current header pointer to the `next` member of the current header. Once we reach the end of the block list, go back to the beginning until we reach the block cursor again (looped the whole list). If we could not find a valid block after checking all of them, panic.
+
+Once the program is done using the memory block it just allocated, it needs to **free** that block by calling the [`heap_free`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L71-L72) function (libk's [`free`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdlib.c#L142-L143) is just a wrapper for `heap_free`). All this function does is:
+1. Get the header pointer by subtracting the size of the header to the address of the block we want to free.
+2. If the next block is free, merge it with the next one (so we don't end up with 2 small free blocks instead of 1 big one) by:
+    - Adding the size of the next block plus the size of the header to the current header's size.
+    - Replacing the current `next` pointer with the next header's `next` pointer (basically make the current header point to 2 ahead).
+3. Mark the current block as free.
+4. If the current block we just freed is bigger than the one that the block cursor is pointing to, make the block cursor point to this header instead.
+
+Inside `src/kernel/heap.c`, you can also find some functions to print all the header information in case something unexpected happens and we need to debug.
+
