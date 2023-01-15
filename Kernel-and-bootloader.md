@@ -279,9 +279,19 @@ Inside `src/kernel/heap.c`, you can also find some functions to print all the he
 information in case something unexpected happens and we need to debug.
 
 ### VGA
-After initializing the heap so we can use dynamic allocation at runtime, we initialize the VGA console by calling the [`term_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L13-L14) function. **The VGA console is currently unused** (only used to print an error if the framebuffer is not supported) because we instead use our own [framebuffer](#Framebuffer) console. This `term_init` function just initializes some [global VGA variables](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L8-L11) like `term_y` and `term_x`, used for the current character position; `term_col` which contains the foreground [VGA color](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L8-L25) (in the [last 4 bits](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L37-L48)) and the background color (in the first 4 bits); and `term_buff`, which is a pointer to the VGA console address ([`0xB8000`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L27)).
+After initializing the heap so we can use dynamic allocation at runtime, we
+initialize the VGA console by calling the [`term_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L13-L14)
+function. **The VGA console is currently unused** (only used to print an error if the
+framebuffer is not supported) because we instead use our own [framebuffer](#Framebuffer)
+console. This `term_init` function just initializes some [global VGA variables](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L8-L11)
+like `term_y` and `term_x`, used for the current character position; `term_col` which
+contains the foreground [VGA color](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L8-L25)
+(in the [last 4 bits](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L37-L48))
+and the background color (in the first 4 bits); and `term_buff`, which is a pointer
+to the VGA console address ([`0xB8000`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L27)).
 
-Each element of this VGA console is 16 bits, and contains the VGA color in 8 bit format, and the 8 bits of the character itself:
+Each element of this VGA console is 16 bits, and contains the VGA color in 8 bit
+format, and the 8 bits of the character itself:
 ```
 Foreground (0-15):   0b0000XXXX
 Background (0-15):   0bXXXX0000
@@ -297,8 +307,15 @@ Where:
   - `F` are the bits of the foreground color.
   - `C` are the bits of the character we want in that position.
 
-This `term_init` function also fills the array with spaces using the [`vga_entry`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L50-L51) inline function.
+This `term_init` function also fills the array with spaces using the [`vga_entry`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L50-L51)
+inline function.
 
-After this we can use other functions line [`term_putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L58-L59) for printing chars to the screen. Because (unlike in the framebuffer console) we don't control how the character is displayed, we can't write newlines to the VGA array directly. We instead need to increase the Y position and set the X position to 0 (and in case we are out of bounds, [shift/scroll the console rows](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L45-L46)).
+After this we can use other functions line [`term_putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L58-L59)
+for printing chars to the screen. Because (unlike in the framebuffer console) we
+don't control how the character is displayed, we can't write newlines to the VGA
+array directly. We instead need to increase the Y position and set the X position to
+0 (and in case we are out of bounds, [shift/scroll the console rows](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L45-L46)).
 
-Before adding the framebuffer console, libk's [`putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdio.c#L270-L271) was a wrapper for `term_putchar`.
+Before adding the framebuffer console, libk's [`putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdio.c#L270-L271)
+was a wrapper for `term_putchar`.
+
