@@ -125,7 +125,7 @@ uint8_t framebuffer_type;         /* final type of the framebuffer. Can be 0, 1 
 
 The `mem_*` fields are used to know how much memory we have, the `framebuffer_*`
 fields are used to check the information of the framebuffer for displaying the
-console, images, etc. (See [framebuffer](#framebuffer)).
+console, images, etc. (See [framebuffer](#Framebuffer)).
 
 ### IDT
 Now we are in the [main kernel function](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/kernel.c#L143).
@@ -319,3 +319,24 @@ array directly. We instead need to increase the Y position and set the X positio
 Before adding the framebuffer console, libk's [`putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdio.c#L270-L271)
 was a wrapper for `term_putchar`.
 
+### Framebuffer
+The `kernel_main` function only uses the VGA console for printing a message once it starts, and for printing an error message if the framebuffer is not supported (the [type is not RGB](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/kernel.c#L157-L160)). The framebuffer type is checked from the multiboot info returned by the bootloader, for more info, see [multiboot](#multiboot-header).
+
+Once we know the framebuffer type is right, we call [`fb_init`](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L11-L12) with the framebuffer info from the multiboot struct. This function just initializes the global static [framebuffer variables](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L4-L9) and it will clear the framebuffer to black. The framebuffer is just an array of 32 bit entries (this value depends on `mb_info->framebuffer_bpp` (Bits per pixel) but in our case should be 32). This array contains an entry for each pixel on the screen, and the width and height is also returned by the bootloader. The multiboot info also contains the `framebuffer_pitch`, which is just the width of the framebuffer in **bytes** (Should be `(width * bpp / 8)`). Example of an entry of the framebuffer:
+```
++------------+------------+------------+------------+-----
+| 0x00FF0000 | 0x00FFFF00 | 0x00800080 | 0x000000FF | ...
++------------+------------+------------+------------+-----
+^
+Framebuffer address
+
+The first 4 pixels of the screen would be red, yellow, purple and blue.
+First byte is unused (afaik). Next byte is red (0-255), next green (0-255) and next
+blue (0-255).
+
+The array will have an entry for every pixel on the screen. Once we iterated the
+entries of the width of the screen (the number of bytes should be the pitch), we know
+we are on the next row of the screen (y1, x0).
+```
+
+This file also has some functions for drawing [pixels](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L27-L29) or [rectangles](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L36-L38) to the framebuffer. There are also some inline wrappers for the functions in the [header](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/include/kernel/framebuffer.h#L24-L25), that instead of using a `uint32_t` color as parameter (like `0xFF0000` for red), it uses 3 RGB parameters for each color.
