@@ -374,15 +374,15 @@ Finally, the `fbc_init` function allocates the needed **entries** (one for each
 console char) using [`malloc`](#heap). The [`fbc_entry`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/framebuffer_console.h#L11-L16)
 struct is defined in `src/kernel/include/kernel/framebuffer_console` and it contains
 the 8 bit character of the console, the foreground color of that character and the
-foreground color. `fbc_init` initializes the entry array we just allocated it by
-calling [`fbc_clear`](TODO)
-and displays the changes on the screen by calling [`fbc_refresh`](TODO).
+foreground color. `fbc_init` initializes the entry array we just allocated by 
+calling [`fbc_clear`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L92-L93)
+and displays the changes on the screen by calling [`fbc_refresh`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L231-L235).
 The `fbc_refresh` function updates each character on the screen, so it should not be
 used for every change we make to the console array. Instead, we update the needed
 pixels when we draw each char.
 
 For drawing the actual font characters on the screen we can use the inline function
-[`fbc_refresh_entry`](TODO)
+[`fbc_refresh_entry`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L33-L35)
 This function does the following:
 1. Get the specific `fbc_entry` of the array from the y and x parameters.
 2. Iterate the font height and width (see bellow).
@@ -395,14 +395,14 @@ This function does the following:
     - Add those 3 values to get the real screen position of the pixel we want to
       draw.
 4. Check if we should draw the current font pixel or not by calling the inline
-   function [`get_font_bit`](TODO),
+   function [`get_font_bit`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/font.h#L15-L18),
    defined in `src/kernel/include/kernel/font.h` (see bellow).
 
-The [font struct](TODO)
+The [font struct](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/font.h#L7-L13)
 is defined in `src/kernel/include/kernel/font.h` and it contains the width, height,
 scale of each char; the name of the font, and a pointer to the font character array.
 The fonts have the following format:
-```
+```c
 font_arr[256][] = {
     /* ... */
 
@@ -426,10 +426,14 @@ font_arr[256][] = {
     /* ... */
 };
 ```
-To make it easier, there are defines for the bytes of the font rows. You can see an
-example on the [main font file](TODO).
+To make it easier, there are [defines](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/font_defines.h)
+for the bytes of the font rows. You can see an example on the [main font file](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/main_font.h).
 
-The `get_font_bit` function accesses the char idx of the font array, the row idx of
-the font (y) and the **bit** for the current column (x).
+*Note: The main font is currently [cozette](https://github.com/slavfox/Cozette) and [bdf2c](https://github.com/pixelmatix/bdf2c) was used to convert it. Huge credits to both of those repos.*
+
+
+The `get_font_bit` function accesses the char index of the font array, the row index of
+the font (*y*) and the **bit** for the current column (*x*).
+
 
 
