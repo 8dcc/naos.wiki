@@ -320,9 +320,21 @@ Before adding the framebuffer console, libk's [`putchar`](https://github.com/fs-
 was a wrapper for `term_putchar`.
 
 ### Framebuffer
-The `kernel_main` function only uses the VGA console for printing a message once it starts, and for printing an error message if the framebuffer is not supported (the [type is not RGB](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/kernel.c#L157-L160)). The framebuffer type is checked from the multiboot info returned by the bootloader, for more info, see [multiboot](#multiboot-header).
+The `kernel_main` function only uses the VGA console for printing a message once it
+starts, and for printing an error message if the framebuffer is not supported (the
+[type is not RGB](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/kernel.c#L157-L160)).
+The framebuffer type is checked from the multiboot info returned by the bootloader,
+for more info, see [multiboot](#multiboot-header).
 
-Once we know the framebuffer type is right, we call [`fb_init`](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L11-L12) with the framebuffer info from the multiboot struct. This function just initializes the global static [framebuffer variables](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L4-L9) and it will clear the framebuffer to black. The framebuffer is just an array of 32 bit entries (this value depends on `mb_info->framebuffer_bpp` (Bits per pixel) but in our case should be 32). This array contains an entry for each pixel on the screen, and the width and height is also returned by the bootloader. The multiboot info also contains the `framebuffer_pitch`, which is just the width of the framebuffer in **bytes** (Should be `(width * bpp / 8)`). Example of an entry of the framebuffer:
+Once we know the framebuffer type is right, we call [`fb_init`](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L11-L12)
+with the framebuffer info from the multiboot struct. This function just initializes
+the global static [framebuffer variables](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L4-L9)
+and it will clear the framebuffer to black. The framebuffer is just an array of 32
+bit entries (this value depends on `mb_info->framebuffer_bpp` (Bits per pixel) but in
+our case should be 32). This array contains an entry for each pixel on the screen,
+and the width and height is also returned by the bootloader. The multiboot info also
+contains the `framebuffer_pitch`, which is just the width of the framebuffer in
+**bytes** (Should be `(width * bpp / 8)`). Example of an entry of the framebuffer:
 ```
 +------------+------------+------------+------------+-----
 | 0x00FF0000 | 0x00FFFF00 | 0x00800080 | 0x000000FF | ...
@@ -339,7 +351,12 @@ entries of the width of the screen (the number of bytes should be the pitch), we
 we are on the next row of the screen (y1, x0).
 ```
 
-This file also has some functions for drawing [pixels](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L27-L29) or [rectangles](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L36-L38) to the framebuffer. There are also some inline wrappers for the functions in the [header](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/include/kernel/framebuffer.h#L24-L25), that instead of using a `uint32_t` color as parameter (like `0xFF0000` for red), it uses 3 RGB parameters for each color.
+This file also has some functions for drawing [pixels](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L27-L29)
+or [rectangles](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L36-L38)
+to the framebuffer. There are also some inline wrappers for the functions in the
+[header](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/include/kernel/framebuffer.h#L24-L25),
+that instead of using a `uint32_t` color as parameter (like `0xFF0000` for red), it
+uses 3 RGB parameters for each color.
 
 ### Framebuffer console
 Once we initialize the framebuffer, we can use those functions to draw pixels on the
@@ -458,7 +475,12 @@ is just a wrapper for `fbc_putchar`.  This function does the following:
 5. Increase the *x* position and check if we reached the end of the line (jump to the
    next one).
 
-When we encounter a newline, or if the line we are printing is too long, we want to jump to the next line and set the position to 0. If we did this immediately (for example when we encountered a newline), it would print the current line and instantly shift the array, leaving the last line empty. Instead, we use the [`should_shift`](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/framebuffer_console.c#L31-L33) global variable to store that we want to shift the console [the next time](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/framebuffer_console.c#L195-L201) we print a char.
+When we encounter a newline, or if the line we are printing is too long, we want to
+jump to the next line and set the position to 0. If we did this immediately (for
+example when we encountered a newline), it would print the current line and instantly
+shift the array, leaving the last line empty. Instead, we use the [`should_shift`](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/framebuffer_console.c#L31-L33)
+global variable to store that we want to shift the console [the next time](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/framebuffer_console.c#L195-L201)
+we print a char.
 
 There are also some other functions for setting the current colors for the next
 print. See [`fbc_getcols`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L304-L305),
