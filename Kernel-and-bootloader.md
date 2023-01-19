@@ -340,3 +340,96 @@ we are on the next row of the screen (y1, x0).
 ```
 
 This file also has some functions for drawing [pixels](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L27-L29) or [rectangles](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L36-L38) to the framebuffer. There are also some inline wrappers for the functions in the [header](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/include/kernel/framebuffer.h#L24-L25), that instead of using a `uint32_t` color as parameter (like `0xFF0000` for red), it uses 3 RGB parameters for each color.
+
+### Framebuffer console
+Once we initialize the framebuffer, we can use those functions to draw pixels on the
+screen. We can use this to draw our own characters and make our own console. All the
+related functions can be found in [`src/kernel/framebuffer_console.c`](https://github.com/fs-os/fs-os/blob/main/src/kernel/framebuffer_console.c).
+
+`kernel_main` calls [`fbc_init`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L65-L68)
+with the following parameters:
+- `y`: Y position of the console on the screen in pixels.
+- `x`: X position of the console on the screen in pixels.
+- `h`: Height of the console on the screen in pixel.
+- `w`: Width of the console on the screen in pixel.
+- `font`: A pointer to a font struct of the font we are going to use. See bellow.
+
+The first thing this function will do is initialize the static [global vars](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L11-L29).
+Then it gets the [size of the console](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L74-L76)
+in chars, and stores them in [`g_ch` and `g_cw`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L19-L20).
+The number of chars of the console will be the size of the console in pixels divided
+by the final width or height of the font (Final because it needs to multiply it by
+the font scale). It also saves the font pointer so it can be used by other functions.
+
+This static vars also have [`cur_y` and `cur_x`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L82-L83),
+which are used by the functions to know where to put the next char. We also store a
+[color_pair](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/color.h#L7-L10),
+which contains a foreground and background, in this case used to know the current
+colors for printing. The colors are just 32 bit unsigned integers, and the struct is
+defined in [`src/kernel/include/kernel/color.h`](https://github.com/fs-os/fs-os/blob/main/src/kernel/include/kernel/color.h).
+This file also contains the `#define`'s for the [color palette](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/color.h#L22),
+which should be used for consistency across functions when printing text.
+
+Finally, the `fbc_init` function allocates the needed **entries** (one for each
+console char) using [`malloc`](#heap). The [`fbc_entry`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/framebuffer_console.h#L11-L16)
+struct is defined in `src/kernel/include/kernel/framebuffer_console` and it contains
+the 8 bit character of the console, the foreground color of that character and the
+foreground color. `fbc_init` initializes the entry array we just allocated it by
+calling [`fbc_clear`](TODO)
+and displays the changes on the screen by calling [`fbc_refresh`](TODO).
+The `fbc_refresh` function updates each character on the screen, so it should not be
+used for every change we make to the console array. Instead, we update the needed
+pixels when we draw each char.
+
+For drawing the actual font characters on the screen we can use the inline function
+[`fbc_refresh_entry`](TODO)
+This function does the following:
+1. Get the specific `fbc_entry` of the array from the y and x parameters.
+2. Iterate the font height and width (see bellow).
+3. Get the final position of the current font pixel on the screen:
+    - Get the framebuffer console offsets (`g_y` and `g_x`)
+    - Convert the position inside the framebuffer console array to pixels (array
+      position * font height * font scale). This will give us the pixel position of 
+      the first pixel of the char on the framebuffer (not on the screen).
+    - Get the current pixel offset of the font position we are trying to draw.
+    - Add those 3 values to get the real screen position of the pixel we want to
+      draw.
+4. Check if we should draw the current font pixel or not by calling the inline
+   function [`get_font_bit`](TODO),
+   defined in `src/kernel/include/kernel/font.h` (see bellow).
+
+The [font struct](TODO)
+is defined in `src/kernel/include/kernel/font.h` and it contains the width, height,
+scale of each char; the name of the font, and a pointer to the font character array.
+The fonts have the following format:
+```
+font_arr[256][] = {
+    /* ... */
+
+    /* 'A' */
+    {
+        0x00, /* 00000000 */
+        0x00, /* 00000000 */
+        0x38, /* 00111000 */
+        0x44, /* 01000100 */
+        0x44, /* 01000100 */
+        0x44, /* 01000100 */
+        0x7C, /* 01111100 */
+        0x44, /* 01000100 */
+        0x44, /* 01000100 */
+        0x44, /* 01000100 */
+        0x00, /* 00000000 */
+        0x00, /* 00000000 */
+        0x00, /* 00000000 */
+    },
+
+    /* ... */
+};
+```
+To make it easier, there are defines for the bytes of the font rows. You can see an
+example on the [main font file](TODO).
+
+The `get_font_bit` function accesses the char idx of the font array, the row idx of
+the font (y) and the **bit** for the current column (x).
+
+
