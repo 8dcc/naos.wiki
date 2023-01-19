@@ -429,20 +429,39 @@ font_arr[256][] = {
 To make it easier, there are [defines](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/font_defines.h)
 for the bytes of the font rows. You can see an example on the [main font file](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/main_font.h).
 
-*Note: The main font is currently [cozette](https://github.com/slavfox/Cozette) and [bdf2c](https://github.com/pixelmatix/bdf2c) was used to convert it. Huge credits to both of those repos.*
+*Note: The main font is currently [cozette](https://github.com/slavfox/Cozette) and
+[bdf2c](https://github.com/pixelmatix/bdf2c) was used to convert it. Huge credits to
+both of those repos.*
 
-The `get_font_bit` function accesses the char index of the font array, the row index of
-the font (*y*) and the **bit** for the current column (*x*).
+The `get_font_bit` function accesses the char index of the font array, the row index
+of the font (*y*) and the **bit** for the current column (*x*).
 
-In that same file there are also other useful functions for writing text like [`fbc_write`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L116-L117), [`fbc_sprint`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L122-L124) or [`fbc_putchar`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L181-L182). Currently libk's [`putchar`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/libk/stdio.c#L270-L271) is just a wrapper for `fbc_putchar`.  This function does the following:
-1. Check if the char is `'\n'`, since we don't treat it as a normal char. If it is a newline:
-    - Write the newline char to the `g_fbc` array, because although we don't print it, it's useful to know where the line ends.
-    - If the terminal isn't full, jump to the next line, if it is full, shift the rows and stay on the last line (see bellow).
+In that same file there are also other useful functions for writing text like
+[`fbc_write`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L116-L117),
+[`fbc_sprint`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L122-L124)
+or [`fbc_putchar`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L181-L182).
+Currently libk's [`putchar`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/libk/stdio.c#L270-L271)
+is just a wrapper for `fbc_putchar`.  This function does the following:
+1. Check if the char is `'\n'`, since we don't treat it as a normal char. If it is a
+   newline:
+    - Write the newline char to the `g_fbc` array, because although we don't print
+      it, it's useful to know where the line ends.
+    - If the terminal isn't full, jump to the next line, if it is full, shift the
+      rows and stay on the last line (see bellow).
     - Reset the *x* position.
-2. Check if the char is `'\t'`, since we want to print [~](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L203)[4](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/framebuffer_console.h#L9) spaces instead (Calling `fbc_putchar` recursively).
-3. If it's a normal char, append it to `g_fbc` at the current *y* and *x* positions (`cur_y` and `cur_x`).
+2. Check if the char is `'\t'`, since we want to print [~](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L203)
+   [4](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/framebuffer_console.h#L9)
+   spaces instead (Calling `fbc_putchar` recursively).
+3. If it's a normal char, append it to `g_fbc` at the current *y* and *x* positions
+   (`cur_y` and `cur_x`).
 4. Refresh on the screen **only** the current char that we just printed.
-5. Increase the *x* position and check if we reached the end of the line (jump to the next one).
+5. Increase the *x* position and check if we reached the end of the line (jump to the
+   next one).
 
-There are also some other functions for setting the current colors for the next print. See [`fbc_getcols`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L304-L305), [`fbc_setcol`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L310-L311), [`fbc_setfore`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L316-L317), [`fbc_setback`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L321-L322) and [`fbc_setcol_rgb`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L326-L327).
+There are also some other functions for setting the current colors for the next
+print. See [`fbc_getcols`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L304-L305),
+[`fbc_setcol`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L310-L311),
+[`fbc_setfore`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L316-L317),
+[`fbc_setback`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L321-L322)
+and [`fbc_setcol_rgb`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L326-L327).
 
