@@ -446,8 +446,8 @@ is just a wrapper for `fbc_putchar`.  This function does the following:
    newline:
     - Write the newline char to the `g_fbc` array, because although we don't print
       it, it's useful to know where the line ends.
-    - If the terminal isn't full, jump to the next line, if it is full, shift the
-      rows and stay on the last line (see bellow).
+    - If the terminal isn't full, jump to the next line, if it is full, **store**
+      that we want to shift the rows and stay on the last line (see bellow).
     - Reset the *x* position.
 2. Check if the char is `'\t'`, since we want to print [~](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L203)
    [4](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/framebuffer_console.h#L9)
@@ -458,10 +458,11 @@ is just a wrapper for `fbc_putchar`.  This function does the following:
 5. Increase the *x* position and check if we reached the end of the line (jump to the
    next one).
 
+When we encounter a newline, or if the line we are printing is too long, we want to jump to the next line and set the position to 0. If we did this immediately (for example when we encountered a newline), it would print the current line and instantly shift the array, leaving the last line empty. Instead, we use the [`should_shift`](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/framebuffer_console.c#L31-L33) global variable to store that we want to shift the console [the next time](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/framebuffer_console.c#L195-L201) we print a char.
+
 There are also some other functions for setting the current colors for the next
 print. See [`fbc_getcols`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L304-L305),
 [`fbc_setcol`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L310-L311),
 [`fbc_setfore`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L316-L317),
 [`fbc_setback`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L321-L322)
 and [`fbc_setcol_rgb`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L326-L327).
-
