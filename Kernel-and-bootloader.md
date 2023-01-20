@@ -490,24 +490,70 @@ print. See [`fbc_getcols`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b697
 and [`fbc_setcol_rgb`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L326-L327).
 
 ### PIT
-Next thing `kernel_main` does is [set up the PIT](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/kernel.c#L180-L181), or [Programmable Interval Timer](https://wiki.osdev.org/Programmable_Interval_Timer). The way the PIT works is pretty simple (at least for our use). The PIT has an oscillator that runs at [~1193182](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L7-L8) hz per second, and we can configure it to emit a [hardware interrupt](#idt) (IRQ) each *N* hz. If we wanted it to send us an interrupt every 500 ms, because we know that the PIT oscillates 1193182 times in a sec, we can [divide it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11) by 2 so we get one every 500 ms. Basically, it would be "If 1 sec is 1193182 hz, and 500 ms is half a sec, we want an interrupt every 1193182 / 2 hz".
+Next thing `kernel_main` does is [set up the PIT](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/kernel.c#L180-L181),
+or [Programmable Interval Timer](https://wiki.osdev.org/Programmable_Interval_Timer).
+The way the PIT works is pretty simple (at least for our use). The PIT has an
+oscillator that runs at [~1193182](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L7-L8)
+hz per second, and we can configure it to emit a [hardware interrupt](#idt) (IRQ)
+each *N* hz. If we wanted it to send us an interrupt every 500 ms, because we know
+that the PIT oscillates 1193182 times in a sec, we can [divide it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11)
+by 2 so we get one every 500 ms. Basically, it would be "If 1 sec is 1193182 hz, and
+500 ms is half a sec, we want an interrupt every 1193182 / 2 hz".
 
-The PIT has 3 channels: 0, 1 and 2. We will be using channel 0 for stuff like sleep and time functions, and channel 2 for the [PC speaker](#pc-speaker). We can configure the channels by writing the channel and mode to the *command IO port* for the PIT ([`0x43`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L17)):
-- [**Bits 6..7**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L21-L24) of the byte are the channel bits. They are used to select the channel we want to configure.
-- [**Bits 4..5**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L26-L29) of the byte are the access mode. It's used to select that byte we want to read/write (we can write 8 bits at a time but the PIT works with 16 bits). We can read/write the first 8 bits, the last 8 bits, or the 16 bits (will transfer lower 8 and then the high 8).
-- [**Bits 1..3**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L31-L38) of the byte are the [operating mode](https://wiki.osdev.org/Programmable_Interval_Timer#Operating_Modes) flag. Here we can select the mode of the interrupt/interval. In our case, we will be using the **rate** mode (`011`) most of the times.
-- [**Bit 0**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L40-L41) of the byte determines if we are using **binary mode** (`0`) or **BCD mode** (`1`). We will be using binary mode.
+The PIT has 3 channels: 0, 1 and 2. We will be using channel 0 for stuff like sleep
+and time functions, and channel 2 for the [PC speaker](#pc-speaker). We can configure
+the channels by writing the channel and mode to the *command IO port* for the PIT
+([`0x43`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L17)):
+- [**Bits 6..7**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L21-L24)
+  of the byte are the channel bits. They are used to select the channel we want to
+  configure.
+- [**Bits 4..5**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L26-L29)
+  of the byte are the access mode. It's used to select that byte we want to
+  read/write (we can write 8 bits at a time but the PIT works with 16 bits). We can
+  read/write the first 8 bits, the last 8 bits, or the 16 bits (will transfer lower 8
+  and then the high 8).
+- [**Bits 1..3**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L31-L38)
+  of the byte are the [operating mode](https://wiki.osdev.org/Programmable_Interval_Timer#Operating_Modes)
+  flag. Here we can select the mode of the interrupt/interval. In our case, we will
+  be using the **rate** mode (`011`) most of the times.
+- [**Bit 0**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L40-L41)
+  of the byte determines if we are using **binary mode** (`0`) or **BCD mode** (`1`).
+  We will be using binary mode.
 
-As you can see, there are `#define`'s for all of those flags, so we can *OR* them and have a more readable code instead of just a `0x36` that we don't understand.
+As you can see, there are `#define`'s for all of those flags, so we can *OR* them and
+have a more readable code instead of just a `0x36` that we don't understand.
 
-`kernel_main` calls [`pit_init`](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L7-L9) with 1000 as frequency. This 1000 is the amount of interrupts we want in a second (Each 1ms). The function [gets the real hz](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L10-L13) (defined in [`src/kernel/include/kernel/pit.h`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11)) between interrupts for the PIT, [sets the mode](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L15-L17) using the command IO port, and [writes both halfs](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L19-L21) of the 16 bit hz delay to the channel IO port.
+`kernel_main` calls [`pit_init`](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L7-L9)
+with 1000 as frequency. This 1000 is the amount of interrupts we want in a second
+(Each 1ms). The function [gets the real hz](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L10-L13)
+(defined in [`src/kernel/include/kernel/pit.h`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11))
+between interrupts for the PIT, [sets the mode](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L15-L17)
+using the command IO port, and [writes both halfs](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L19-L21)
+of the 16 bit hz delay to the channel IO port.
 
-The main function of the PIT in our kernel is the `time.h` (sleep) functions (Also the [PC speaker](pc-speaker)). Because the PIT calls an interrupt every *N* hz (in our case every ms), we can increase a count every interrupt so we can keep track of how many ms have passed or how many we have left from a count. First we set the PIT ISR (Interrupt Service Routine) in the IDT (It's the first hardware exception). For more information see [IDT](#idt). We [set up](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/idt.c#L113) the [PIT handler](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/idt_asm.asm#L53-L60), which is defined in `src/kernel/idt_asm.asm`. This assembly function will be called every 1 ms and it just calls [`pit_dec`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L43-L45). The `pit_dec` function simply decreases the [PIT tick count](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L39-L41) static variable if it's more than 0 and then [resumes interrupts](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L49-L51).
+The main function of the PIT in our kernel is the `time.h` (sleep) functions (Also
+the [PC speaker](pc-speaker)). Because the PIT calls an interrupt every *N* hz (in
+our case every ms), we can increase a count every interrupt so we can keep track of
+how many ms have passed or how many we have left from a count. First we set the PIT
+ISR (Interrupt Service Routine) in the IDT (It's the first hardware exception). For
+more information see [IDT](#idt). We [set up](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/idt.c#L113)
+the [PIT handler](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/idt_asm.asm#L53-L60),
+which is defined in `src/kernel/idt_asm.asm`. This assembly function will be called
+every 1 ms and it just calls [`pit_dec`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L43-L45).
+The `pit_dec` function simply decreases the [PIT tick count](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L39-L41)
+static variable if it's more than 0 and then [resumes interrupts](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L49-L51).
 
-Because we have a hardware interrupt every 1 ms that decreases a count, if we want to, for example, sleep 500 ms, we can write 500 to that count and wait until that count reaches 0. This is exactly how the [`time.h`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/libk/time.c) functions work. We just set the tick count to the ms we want to wait with [`pit_set_ticks`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L54-L56) and wait until [`pit_get_ticks`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L60-L62) returns 0.
+Because we have a hardware interrupt every 1 ms that decreases a count, if we want
+to, for example, sleep 500 ms, we can write 500 to that count and wait until that
+count reaches 0. This is exactly how the [`time.h`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/libk/time.c)
+functions work. We just set the tick count to the ms we want to wait with
+[`pit_set_ticks`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L54-L56)
+and wait until [`pit_get_ticks`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L60-L62)
+returns 0.
 
 ### PC Speaker
 Todo
 
 ### RTC
 Todo
+
