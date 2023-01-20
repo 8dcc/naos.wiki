@@ -37,7 +37,7 @@ different addresses, and 4 fields related to the graphics mode:
 - Height: 0.
 - Depth: 32. Bits per pixel.
 
-#### Entry point
+### Entry point
 The entry point of the kernel is `_start`, and its defined in [`src/kernel/boot.asm`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/boot.asm#L67).
 The layout of the final linked kernel binary (and the entry point) is specified in
 the [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/cfg/linker.ld#L3-L4)
