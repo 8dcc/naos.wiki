@@ -125,7 +125,7 @@ uint8_t framebuffer_type;         /* final type of the framebuffer. Can be 0, 1 
 
 The `mem_*` fields are used to know how much memory we have, the `framebuffer_*`
 fields are used to check the information of the framebuffer for displaying the
-console, images, etc. (See [framebuffer](#Framebuffer)).
+console, images, etc. (See [framebuffer](#framebuffer)).
 
 ### IDT
 Now we are in the [main kernel function](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/kernel.c#L143).
@@ -152,9 +152,9 @@ present (valid) or not. Many elements can cause interrupts of different types:
 Each of this interrupts, have a number (the index on the IDT), and that entry of the
 IDT is used to indicate the interrupt service routine (ISR) for that interrupt, which
 is just a piece of code that the CPU jumps to when that exception occurs. This
-exceptions are defined in [src/kernel/idt_asm.asm](https://github.com/fs-os/fs-os/blob/31fabf5ca3d606b1a149077d29a4c4cd5e0f1fcb/src/kernel/idt_asm.asm#L28-L29)
+exceptions are defined in [`src/kernel/idt_asm.asm`](https://github.com/fs-os/fs-os/blob/31fabf5ca3d606b1a149077d29a4c4cd5e0f1fcb/src/kernel/idt_asm.asm#L28-L29)
 (See [`handle_exception()`](https://github.com/fs-os/fs-os/blob/41d1d00d58b0e59ee2a6c8270fe08325e3c3f085/src/kernel/exceptions.c#L29-L30))
-and are specified to the IDT in [src/kernel/idt.c](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L85-L106).
+and are specified to the IDT in [`src/kernel/idt.c`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L85-L106).
 
 Inside that same file you can also see a function called [`pic_remap`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L38-L40).
 PIC stands for [Programmable Interrupt Controller](https://wiki.osdev.org/PIC). We
@@ -164,7 +164,7 @@ exception). We will remap the first 8 IRQs from `0x08..0x0F` to `0x20..0x28`, an
 other 8 IRQs (from the 2nd PIC) from `0x70..0x77` to `0x40..0x47`. We do this by
 writing to specific [IO ports](https://wiki.osdev.org/Port_IO) using [`io_outb`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/io.asm#L43-L59).
 
-Now that we have remapped those IRQs, we can add some ISRs for things like the [PIT](#PIT)
+Now that we have remapped those IRQs, we can add some ISRs for things like the [PIT](#pit)
 ([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the keyboard. For this
 we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113)
 just like we did for the CPU exceptions, but with the new positions we just remapped
@@ -175,7 +175,7 @@ the interrupts (which is the only thing this ISRs do) is different on the master
 on the slave.
 
 Once we have the IDT filled and the IRQs remapped, we can **load** the IDT using the
-`lidt` assembly instruction. Just like with [`lgdt`](#GDT), we can't use the IDT
+`lidt` assembly instruction. Just like with [`lgdt`](#gdt), we can't use the IDT
 address directly, we need an IDT descriptor which is declared and [filled](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L81-L83)
 on top of that same `idt_init` function. Just like the GDT, it needs the size of the
 IDT minus 1 (limit) and the IDT address itself (base). Once we have this struct
@@ -200,7 +200,7 @@ func:
 ```
 
 After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L125-L126)
-assembly instruction to enable the hardware interrupts (For example for the [PIT](#PIT)).
+assembly instruction to enable the hardware interrupts (For example for the [PIT](#pit)).
 
 ### Heap
 Once we load the IDT, `kernel_main` calls [`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10),
@@ -282,7 +282,7 @@ information in case something unexpected happens and we need to debug.
 After initializing the heap so we can use dynamic allocation at runtime, we
 initialize the VGA console by calling the [`term_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L13-L14)
 function. **The VGA console is currently unused** (only used to print an error if the
-framebuffer is not supported) because we instead use our own [framebuffer](#Framebuffer)
+framebuffer is not supported) because we instead use our own [framebuffer](#framebuffer)
 console. This `term_init` function just initializes some [global VGA variables](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L8-L11)
 like `term_y` and `term_x`, used for the current character position; `term_col` which
 contains the foreground [VGA color](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L8-L25)
@@ -380,7 +380,7 @@ the font scale). It also saves the font pointer so it can be used by other funct
 
 This static vars also have [`cur_y` and `cur_x`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L82-L83),
 which are used by the functions to know where to put the next char. We also store a
-[color_pair](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/color.h#L7-L10),
+[`color_pair`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/color.h#L7-L10),
 which contains a foreground and background, in this case used to know the current
 colors for printing. The colors are just 32 bit unsigned integers, and the struct is
 defined in [`src/kernel/include/kernel/color.h`](https://github.com/fs-os/fs-os/blob/main/src/kernel/include/kernel/color.h).
