@@ -1,4 +1,4 @@
-## Bootloader
+# Bootloader
 This project uses the [limine](https://github.com/limine-bootloader/limine)
 bootloader and (for now) the [multiboot 1 protocol](https://www.gnu.org/software/grub/manual/multiboot/html_node/Specification.html#Specification).
 The limine repo is cloned and built with the [`limine`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/Makefile#L75-L77)
@@ -9,7 +9,7 @@ target we copy 2 files, `limine/limine.sys` and `limine/limine-cd.bin`. We also 
 the limine configuration from `cfg/limine.cfg`, which specifies the boot protocol we
 are using and the path to the kernel binary inside the ISO.
 
-## Kernel
+# Kernel
 ### Multiboot header
 The `src/kernel/boot.asm` file contains the [multiboot header](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/boot.asm#L28-L41)
 (See [specification](https://www.gnu.org/software/grub/manual/multiboot/multiboot.html#OS-image-format))
