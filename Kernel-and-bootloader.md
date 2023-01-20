@@ -552,7 +552,11 @@ and wait until [`pit_get_ticks`](https://github.com/fs-os/fs-os/blob/e692728ed4b
 returns 0.
 
 ### PC Speaker
-Todo
+We can use the channel 2 of the PIT for making noise with the [PC speaker](https://wiki.osdev.org/PC_Speaker). The PC speaker can be in the *in* or *out* position, we can change this by setting the **bit 1** (`0000 0010`) on the IO port [`0x61`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pcspkr.h#L7-L8). Instead of setting it manually, we can use the **bit 0** (`0000 0001`) of the same port to tell the PC speaker to read from the channel 2 of the PIT.
+
+The way of [playing a frequency](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pcspkr.c#L10-L11) through the PC speaker is similar to the way we initialize the PIT itself. First we set the mode using the PIT's command port (We use channel 2, LO/HI access, rate mode and in binary mode). Then we set the frequency for the channel 2, and if both bits of the `0x61` IO port are not 1, we set them to 1. When we want to make the [PC speaker stop](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pcspkr.c#L32-L33), we just set those 2 bits to 0.
+
+We can beep for a specific amount of time with a specific frequency using the [`pcspkr_beep_custom`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pcspkr.c#L39-L41) function. The function uses the [`Beep`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pcspkr.h#L10-L13) struct for simplicity.
 
 ### RTC
 Todo
