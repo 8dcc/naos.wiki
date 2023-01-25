@@ -165,7 +165,7 @@ other 8 IRQs (from the 2nd PIC) from `0x70..0x77` to `0x40..0x47`. We do this by
 writing to specific [IO ports](https://wiki.osdev.org/Port_IO) using [`io_outb`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/io.asm#L43-L59).
 
 Now that we have remapped those IRQs, we can add some ISRs for things like the [PIT](#pit)
-([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the keyboard. For this
+([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the [keyboard](#keyboard). For this
 we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113)
 just like we did for the CPU exceptions, but with the new positions we just remapped
 (PIT: 32, Keyboard: 33, etc.). We also add a [generic ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt_asm.asm#L62-L77)
@@ -582,3 +582,79 @@ The [`rtc_get_data`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46c
 
 With this `rtc_get_data` function we can check for each item of the current date and time. This file also has other functions for returning filled [`Time`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L5-L9) and [`Date`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L11-L16) (and [`DateTime`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L18-L21)) structs. These structs are defined in `src/kernel/include/kernel/datetime.h`.
 
+### Keyboard
+As you saw in the [IDT](#idt) section, we mapped the keyboard handler to the second hardware interrupt of the first Programmable Interrupt Controller (Interrupt 33). We specifically map the [`irq_kb`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L64-L76) assembly function. This assembly function is just a wrapper for `kb_handler`. Note that this function also [clears the direction flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L70-L73) with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction.
+
+<!-- TODO: It's not very clear why we need the "cld" part -->
+
+The `irq_kb` assembly function calls the [`kb_handler`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L69-L71) function, located inside `src/kernel/keyboard.c`. This function first reads the [status IO port](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L11) (`0x64`), which contains some [flags](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L15-L27) that we will use to know if we should read a key press (or release). We check if the `KB_STATUS_BUFFER_OUT` flag (`0000 0001`) is set, and if it is, we [read the character](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L78) from the [data IO port](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L10) (`0x60`). The highest bit of this byte, will be 1 if the key is being released, or 0 if the key is being pressed. We store this value in a [variable](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L80-L81) and we [clear](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L82) that bit from the old key variable. If the key is being pressed, set the `KB_FLAG_PRESSED` [flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L29-L32) in the [`key_flags` array](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L39-L42). Each byte of this array will contain flags in each bit, giving information about that index char. For example:
+```c
+static uint8_t key_flags[128] = {
+    /* ... */
+
+    /* Index 72 ('H') */
+    ['H'] = 00000001,
+
+    /* ... */
+};
+```
+
+In the last example, because the last bit of `key_flags['H']` is set to 1, we know the key is being held. When the key is released, we [set that bit to 0](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L85-L86).
+
+After storing the key state, we check if the current key is special (like shift, caps lock, etc.) with the [`check_special`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L47-L48) static inline function. This function checks (for now) if the current key is shift or caps lock, and sets the specific variables to 1 if needed. It checks if the current key is special by comparing it with the special indexes on the `.special` array of the current layout (See bellow). The [`layout`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/kernel/keyboard.h#L43-L49) struct is defined in the keyboard header, located in `src/kernel/include/kernel/keyboard.h`. This layout struct contains a pointer to the default layout, the layout when holding shift, and an array containing the key codes of the special keys that don't have a char to display (Arrows, shift, caps, etc.).
+
+<details>
+    <summary>Example of the .special array in the US layout with left shift key code</summary>
+    <br>
+
+Key codes received when using an US layout:
+```
++------+------------+
+| 0x29 | ...        |
++------+------------+
+| 0x2A | Left shift |
++------+------------+
+| 0x2B | ...        |
++------+------------+
+```
+
+Because this key code might not be the same for a different layout, we store the key codes for special keys in an array, inside the `layout` struct:
+```c
+en_layout.special[2] = 0x2A;
+```
+
+Left shift is in the index 2 of the special array because it's the second special key in the key code list. To keep track of the special key indexes, we use the [`kb_special_indexes`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/kernel/keyboard.h#L5-L10) enum, defined in the same `keyboard.h` header:
+```c
+enum kb_special_indexes {
+    KB_SPECIAL_IDX_ESC = 0,
+    KB_SPECIAL_IDX_LCTRL,
+    KB_SPECIAL_IDX_LSHIFT, /* <-- The key code we want */
+    KB_SPECIAL_IDX_RSHIFT,
+    /* ... */
+};
+```
+
+Those indexes will remain the same across all layouts (even if the shift key code is not the same in 2 layouts, it will be in the same index inside the `.special` array).
+
+Now that we know where our key code is, we can [store them](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/layouts/en.h#L79-L111) in order when declaring the layout:
+```c
+en_layout.special = (uint16_t[]){
+    [KB_SPECIAL_IDX_ESC]    = 0x1,
+    [KB_SPECIAL_IDX_LCTRL]  = 0x1D,
+    [KB_SPECIAL_IDX_LSHIFT] = 0x2A, /* <-- Index 2 of the .special array, key code 0x2A */
+    [KB_SPECIAL_IDX_RSHIFT] = 0x36,
+    /* ... */
+};
+```
+
+So we can check if the [key code matches](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L50) for the current layout using:
+```c
+if (key_code == cur_layout->special[KB_SPECIAL_IDX_LSHIFT])
+    /* ... */
+```
+
+Because the key codes and the `.special` arrays depend on the used layout, and its not constant at compile time, we can't use a `switch()` there.
+
+You can see the key codes for the english layout in [the PS/2 keyboard page](https://wiki.osdev.org/PS2_Keyboard#Scan_Code_Set_1) of the osdev wiki.
+
+</details>
