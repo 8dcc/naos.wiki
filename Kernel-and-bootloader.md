@@ -658,3 +658,11 @@ Because the key codes and the `.special` arrays depend on the used layout, and i
 You can see the key codes for the english layout in [the PS/2 keyboard page](https://wiki.osdev.org/PS2_Keyboard#Scan_Code_Set_1) of the osdev wiki.
 
 </details>
+
+Once we know if we should use shift or something like that, we get the final layout (default or shift) using the [`get_layout`](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L61-L63) static inline function.
+
+Then (just like when getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L102-L103) to the screen, and get the status flags again.
+
+Once we are done with the keyboard handler, we tell the CPU that we can [resume hardware interrupts](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L108-L110).
+
+This file also has a [`kb_held`](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L113-L115) function for checking if a char is being held.
