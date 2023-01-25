@@ -572,22 +572,68 @@ function. The function uses the [`Beep`](https://github.com/fs-os/fs-os/blob/e69
 struct for simplicity.
 
 ### RTC
-The [RTC](https://wiki.osdev.org/RTC), or Real Time Clock, is a chip that keeps the computer time up-to-date. We use this chip to get the computer's current time and date by reading and writing to specific IO ports. When we want to read some data (for example the current minute), we need to select the register that we want to read by [writing](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L41) to a specific IO port ([`0x70`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L12)) and then reading from the data IO port ([`0x71`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L13)). The RTC obviously needs to update often, so we want to make sure we are not reading some value when its being updated. We can check if the RTC is being updated by reading the last bit (7) of the [*A* register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L24). We do this the same way we would check any other register, first write that we want to read register *A*, and then [read it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L28-L33) from the data port.
+The [RTC](https://wiki.osdev.org/RTC), or Real Time Clock, is a chip that keeps the
+computer time up-to-date. We use this chip to get the computer's current time and
+date by reading and writing to specific IO ports. When we want to read some data (for
+example the current minute), we need to select the register that we want to read by
+[writing](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L41)
+to a specific IO port ([`0x70`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L12))
+and then reading from the data IO port ([`0x71`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L13)).
+The RTC obviously needs to update often, so we want to make sure we are not reading
+some value when its being updated. We can check if the RTC is being updated by
+reading the last bit (7) of the [*A* register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L24).
+We do this the same way we would check any other register, first write that we want
+to read register *A*, and then [read it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L28-L33)
+from the data port.
 
-Once [we know](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L37-L39) that we are not updating, we can read and return the specified register. The [`get_reg`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L35-L36) static function just selects and returns the [specified register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L16-L26) when we know the RTC is not updating.
+Once [we know](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L37-L39)
+that we are not updating, we can read and return the specified register. The
+[`get_reg`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L35-L36)
+static function just selects and returns the [specified register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L16-L26)
+when we know the RTC is not updating.
 
-The [`rtc_get_data`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L45-L47) function returns the actual value of a specific register from [the enum](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L16-L26). On top of the `is_updating` check, we want to make sure we get the same values [twice in a row](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L50-L54) for consistency. When we know for sure we have the right values, we check the third bit (2) of the [*B* register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L25) to check if we should convert the data we got to binary.
+The [`rtc_get_data`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L45-L47)
+function returns the actual value of a specific register from [the enum](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L16-L26).
+On top of the `is_updating` check, we want to make sure we get the same values [twice
+in a row](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L50-L54)
+for consistency. When we know for sure we have the right values, we check the third
+bit (2) of the [*B* register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L25)
+to check if we should convert the data we got to binary.
 
 <!-- TODO: The "binary conversion" part is a bit confusing, but it was in the osdev wiki example -->
 
-With this `rtc_get_data` function we can check for each item of the current date and time. This file also has other functions for returning filled [`Time`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L5-L9) and [`Date`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L11-L16) (and [`DateTime`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L18-L21)) structs. These structs are defined in `src/kernel/include/kernel/datetime.h`.
+With this `rtc_get_data` function we can check for each item of the current date and
+time. This file also has other functions for returning filled [`Time`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L5-L9)
+and [`Date`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L11-L16)
+(and [`DateTime`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L18-L21))
+structs. These structs are defined in `src/kernel/include/kernel/datetime.h`.
 
 ### Keyboard
-As you saw in the [IDT](#idt) section, we mapped the keyboard handler to the second hardware interrupt of the first Programmable Interrupt Controller (Interrupt 33). We specifically map the [`irq_kb`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L64-L76) assembly function. This assembly function is just a wrapper for `kb_handler`. Note that this function also [clears the direction flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L70-L73) with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction.
+As you saw in the [IDT](#idt) section, we mapped the keyboard handler to the second
+hardware interrupt of the first Programmable Interrupt Controller (Interrupt 33). We
+specifically map the [`irq_kb`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L64-L76)
+assembly function. This assembly function is just a wrapper for `kb_handler`. Note
+that this function also [clears the direction flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L70-L73)
+with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction.
 
 <!-- TODO: It's not very clear why we need the "cld" part -->
 
-The `irq_kb` assembly function calls the [`kb_handler`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L69-L71) function, located inside `src/kernel/keyboard.c`. This function first reads the [status IO port](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L11) (`0x64`), which contains some [flags](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L15-L27) that we will use to know if we should read a key press (or release). We check if the `KB_STATUS_BUFFER_OUT` flag (`0000 0001`) is set, and if it is, we [read the character](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L78) from the [data IO port](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L10) (`0x60`). The highest bit of this byte, will be 1 if the key is being released, or 0 if the key is being pressed. We store this value in a [variable](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L80-L81) and we [clear](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L82) that bit from the old key variable. If the key is being pressed, set the `KB_FLAG_PRESSED` [flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L29-L32) in the [`key_flags` array](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L39-L42). Each byte of this array will contain flags in each bit, giving information about that index char. For example:
+The `irq_kb` assembly function calls the [`kb_handler`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L69-L71)
+function, located inside `src/kernel/keyboard.c`. This function first reads the
+[status IO port](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L11)
+(`0x64`), which contains some [flags](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L15-L27)
+that we will use to know if we should read a key press (or release). We check if the
+`KB_STATUS_BUFFER_OUT` flag (`0000 0001`) is set, and if it is, we [read the
+character](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L78)
+from the [data IO port](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L10)
+(`0x60`). The highest bit of this byte, will be 1 if the key is being released, or 0
+if the key is being pressed. We store this value in a [variable](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L80-L81)
+and we [clear](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L82)
+that bit from the old key variable. If the key is being pressed, set the
+`KB_FLAG_PRESSED` [flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L29-L32)
+in the [`key_flags` array](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L39-L42).
+Each byte of this array will contain flags in each bit, giving information about that
+index char. For example:
 ```c
 static uint8_t key_flags[128] = {
     /* ... */
@@ -599,9 +645,19 @@ static uint8_t key_flags[128] = {
 };
 ```
 
-In the last example, because the last bit of `key_flags['H']` is set to 1, we know the key is being held. When the key is released, we [set that bit to 0](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L85-L86).
+In the last example, because the last bit of `key_flags['H']` is set to 1, we know
+the key is being held. When the key is released, we [set that bit to 0](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L85-L86).
 
-After storing the key state, we check if the current key is special (like shift, caps lock, etc.) with the [`check_special`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L47-L48) static inline function. This function checks (for now) if the current key is shift or caps lock, and sets the specific variables to 1 if needed. It checks if the current key is special by comparing it with the special indexes on the `.special` array of the current layout (See bellow). The [`layout`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/kernel/keyboard.h#L43-L49) struct is defined in the keyboard header, located in `src/kernel/include/kernel/keyboard.h`. This layout struct contains a pointer to the default layout, the layout when holding shift, and an array containing the key codes of the special keys that don't have a char to display (Arrows, shift, caps, etc.).
+After storing the key state, we check if the current key is special (like shift, caps
+lock, etc.) with the [`check_special`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L47-L48)
+static inline function. This function checks (for now) if the current key is shift or
+caps lock, and sets the specific variables to 1 if needed. It checks if the current
+key is special by comparing it with the special indexes on the `.special` array of
+the current layout (See bellow). The [`layout`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/kernel/keyboard.h#L43-L49)
+struct is defined in the keyboard header, located in
+`src/kernel/include/kernel/keyboard.h`. This layout struct contains a pointer to the
+default layout, the layout when holding shift, and an array containing the key codes
+of the special keys that don't have a char to display (Arrows, shift, caps, etc.).
 
 <details>
     <summary>Example of the .special array in the US layout with left shift key code</summary>
@@ -618,12 +674,16 @@ Key codes received when using an US layout:
 +------+------------+
 ```
 
-Because this key code might not be the same for a different layout, we store the key codes for special keys in an array, inside the `layout` struct:
+Because this key code might not be the same for a different layout, we store the key
+codes for special keys in an array, inside the `layout` struct:
 ```c
 en_layout.special[2] = 0x2A;
 ```
 
-Left shift is in the index 2 of the special array because it's the second special key in the key code list. To keep track of the special key indexes, we use the [`kb_special_indexes`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/kernel/keyboard.h#L5-L10) enum, defined in the same `keyboard.h` header:
+Left shift is in the index 2 of the special array because it's the second special key
+in the key code list. To keep track of the special key indexes, we use the
+[`kb_special_indexes`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/kernel/keyboard.h#L5-L10)
+enum, defined in the same `keyboard.h` header:
 ```c
 enum kb_special_indexes {
     KB_SPECIAL_IDX_ESC = 0,
@@ -634,9 +694,11 @@ enum kb_special_indexes {
 };
 ```
 
-Those indexes will remain the same across all layouts (even if the shift key code is not the same in 2 layouts, it will be in the same index inside the `.special` array).
+Those indexes will remain the same across all layouts (even if the shift key code is
+not the same in 2 layouts, it will be in the same index inside the `.special` array).
 
-Now that we know where our key code is, we can [store them](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/layouts/en.h#L79-L111) in order when declaring the layout:
+Now that we know where our key code is, we can [store them](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/layouts/en.h#L79-L111)
+in order when declaring the layout:
 ```c
 en_layout.special = (uint16_t[]){
     [KB_SPECIAL_IDX_ESC]    = 0x1,
@@ -647,22 +709,31 @@ en_layout.special = (uint16_t[]){
 };
 ```
 
-So we can check if the [key code matches](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L50) for the current layout using:
+So we can check if the [key code matches](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L50)
+for the current layout using:
 ```c
 if (key_code == cur_layout->special[KB_SPECIAL_IDX_LSHIFT])
     /* ... */
 ```
 
-Because the key codes and the `.special` arrays depend on the used layout, and its not constant at compile time, we can't use a `switch()` there.
+Because the key codes and the `.special` arrays depend on the used layout, and its
+not constant at compile time, we can't use a `switch()` there.
 
-You can see the key codes for the english layout in [the PS/2 keyboard page](https://wiki.osdev.org/PS2_Keyboard#Scan_Code_Set_1) of the osdev wiki.
+You can see the key codes for the english layout in [the PS/2 keyboard page](https://wiki.osdev.org/PS2_Keyboard#Scan_Code_Set_1)
+of the osdev wiki.
 
 </details>
 
-Once we know if we should use shift or something like that, we get the final layout (default or shift) using the [`get_layout`](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L61-L63) static inline function.
+Once we know if we should use shift or something like that, we get the final layout
+(default or shift) using the [`get_layout`](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L61-L63)
+static inline function.
 
-Then (just like when getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L102-L103) to the screen, and get the status flags again.
+Then (just like when getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L102-L103)
+to the screen, and get the status flags again.
 
-Once we are done with the keyboard handler, we tell the CPU that we can [resume hardware interrupts](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L108-L110).
+Once we are done with the keyboard handler, we tell the CPU that we can [resume
+hardware interrupts](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L108-L110).
 
-This file also has a [`kb_held`](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L113-L115) function for checking if a char is being held.
+This file also has a [`kb_held`](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L113-L115)
+function for checking if a char is being held.
+
