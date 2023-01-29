@@ -77,9 +77,14 @@ all
       |-- limine               # Clone the limine bootloader and build it. We only need to do this once.
 ```
 
-The [`sysroot`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/Makefile#L51) target is needed to build our own sysroot that contains our `include` files and our `lib` files. With this (and a compiler option), we can include a header from the sysroot in our main project by using:
+The [`sysroot`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/Makefile#L51)
+target is needed to build our own sysroot that contains our `include` files and our
+`lib` files. With this (and a compiler option), we can include a header from the
+sysroot in our main project by using:
 ```c
 #include <stdio.h>    /* It will include our own stdio from the sysroot */
 ```
 
-The `*_OBJS` targets are defined in the [`config.mk`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/config.mk#L19-L31) file, and contain all **the `*.o`** files of each target (kernel sources, assembly kernel sources, libc and libk objects, ...).
+The `*_OBJS` targets are defined in the [`config.mk`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/config.mk#L19-L31)
+file, and contain all **the `*.o`** files of each target (kernel sources, assembly
+kernel sources, libc and libk objects, ...).

@@ -165,8 +165,8 @@ other 8 IRQs (from the 2nd PIC) from `0x70..0x77` to `0x40..0x47`. We do this by
 writing to specific [IO ports](https://wiki.osdev.org/Port_IO) using [`io_outb`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/io.asm#L43-L59).
 
 Now that we have remapped those IRQs, we can add some ISRs for things like the [PIT](#pit)
-([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the [keyboard](#keyboard). For this
-we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113)
+([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the [keyboard](#keyboard).
+For this we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113)
 just like we did for the CPU exceptions, but with the new positions we just remapped
 (PIT: 32, Keyboard: 33, etc.). We also add a [generic ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt_asm.asm#L62-L77)
 for the [unused IRQs](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L116-L120).
@@ -728,12 +728,26 @@ Once we know if we should use shift or something like that, we get the final lay
 (default or shift) using the [`get_layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L76-L78)
 static inline function.
 
-We get the final char to display from the current layout and store it in the `final_key` char variable. If the key was not pressed and it was released, or the char can't be printed, we don't need to do anything else. Then (just like when getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L130-L131)
+We get the final char to display from the current layout and store it in the
+`final_key` char variable. If the key was not pressed and it was released, or the
+char can't be printed, we don't need to do anything else. Then (just like when
+getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L130-L131)
 to the screen (if the `print_chars` variable is 1), and get the status flags again.
 
-After that, we [write the key char](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L136-L139) to the [`getchar_line_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L59) array. We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L57) and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input chars until the [user finished the line](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L141-L151) (just like in a normal linux terminal).
+After that, we [write the key char](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L136-L139)
+to the [`getchar_line_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L59)
+array. We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L57)
+and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input chars
+until the [user finished the line](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L141-L151)
+(just like in a normal linux terminal).
 
-The [`kb_getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L194-L195) function returns the user chars from the keyboard once the user has finished writing a line (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/libk/stdio.c#L285-L286) is just a wrapper for `kb_getchar`, no `stdio` yet). It returns each char of the `getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L197) so gcc doesn't optimize the [while loop](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L198-L199) with `-O2`.
+The [`kb_getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L194-L195)
+function returns the user chars from the keyboard once the user has finished writing
+a line (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/libk/stdio.c#L285-L286)
+is just a wrapper for `kb_getchar`, no `stdio` yet). It returns each char of the
+`getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L197)
+so gcc doesn't optimize the [while loop](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L198-L199)
+with `-O2`.
 
 Once we are done with the keyboard handler, we tell the CPU that we can [resume
 hardware interrupts](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L156-L158).
