@@ -618,20 +618,20 @@ with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction.
 
 <!-- TODO: It's not very clear why we need the "cld" part -->
 
-The `irq_kb` assembly function calls the [`kb_handler`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L69-L71)
+The `irq_kb` assembly function calls the [`kb_handler`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L86-L88)
 function, located inside `src/kernel/keyboard.c`. This function first reads the
-[status IO port](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L11)
-(`0x64`), which contains some [flags](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L15-L27)
+[status IO port](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L16)
+(`0x64`), which contains some [flags](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L20-L32)
 that we will use to know if we should read a key press (or release). We check if the
 `KB_STATUS_BUFFER_OUT` flag (`0000 0001`) is set, and if it is, we [read the
-character](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L78)
-from the [data IO port](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L10)
+character](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L95)
+from the [data IO port](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L15)
 (`0x60`). The highest bit of this byte, will be 1 if the key is being released, or 0
-if the key is being pressed. We store this value in a [variable](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L80-L81)
-and we [clear](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L82)
+if the key is being pressed. We store this value in a [variable](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L97-L98)
+and we [clear](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L99)
 that bit from the old key variable. If the key is being pressed, set the
-`KB_FLAG_PRESSED` [flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L29-L32)
-in the [`key_flags` array](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L39-L42).
+`KB_FLAG_PRESSED` [flag](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L34-L37)
+in the [`key_flags` array](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L44-L47).
 Each byte of this array will contain flags in each bit, giving information about that
 index char. For example:
 ```c
@@ -646,14 +646,14 @@ static uint8_t key_flags[128] = {
 ```
 
 In the last example, because the last bit of `key_flags['H']` is set to 1, we know
-the key is being held. When the key is released, we [set that bit to 0](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L85-L86).
+the key is being held. When the key is released, we [set that bit to 0](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L102-L103).
 
 After storing the key state, we check if the current key is special (like shift, caps
-lock, etc.) with the [`check_special`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/keyboard.c#L47-L48)
+lock, etc.) with the [`check_special`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L62-L63)
 static inline function. This function checks (for now) if the current key is shift or
 caps lock, and sets the specific variables to 1 if needed. It checks if the current
 key is special by comparing it with the special indexes on the `.special` array of
-the current layout (See bellow). The [`layout`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/kernel/keyboard.h#L43-L49)
+the current layout (See bellow). The [`layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/include/kernel/keyboard.h#L49-L55)
 struct is defined in the keyboard header, located in
 `src/kernel/include/kernel/keyboard.h`. This layout struct contains a pointer to the
 default layout, the layout when holding shift, and an array containing the key codes
@@ -682,7 +682,7 @@ en_layout.special[2] = 0x2A;
 
 Left shift is in the index 2 of the special array because it's the second special key
 in the key code list. To keep track of the special key indexes, we use the
-[`kb_special_indexes`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/kernel/keyboard.h#L5-L10)
+[`kb_special_indexes`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/include/kernel/keyboard.h#L11-L16)
 enum, defined in the same `keyboard.h` header:
 ```c
 enum kb_special_indexes {
@@ -709,7 +709,7 @@ en_layout.special = (uint16_t[]){
 };
 ```
 
-So we can check if the [key code matches](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L50)
+So we can check if the [key code matches](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L65)
 for the current layout using:
 ```c
 if (key_code == cur_layout->special[KB_SPECIAL_IDX_LSHIFT])
@@ -725,15 +725,19 @@ of the osdev wiki.
 </details>
 
 Once we know if we should use shift or something like that, we get the final layout
-(default or shift) using the [`get_layout`](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L61-L63)
+(default or shift) using the [`get_layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L76-L78)
 static inline function.
 
-Then (just like when getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L102-L103)
-to the screen, and get the status flags again.
+We get the final char to display from the current layout and store it in the `final_key` char variable. If the key was not pressed and it was released, or the char can't be printed, we don't need to do anything else. Then (just like when getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L130-L131)
+to the screen (if the `print_chars` variable is 1), and get the status flags again.
+
+After that, we [write the key char](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L136-L139) to the [`getchar_line_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L59) array. We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L57) and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input chars until the [user finished the line](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L141-L151) (just like in a normal linux terminal).
+
+The [`kb_getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L194-L195) function returns the user chars from the keyboard once the user has finished writing a line (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/libk/stdio.c#L285-L286) is just a wrapper for `kb_getchar`, no `stdio` yet). It returns each char of the `getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L197) so gcc doesn't optimize the [while loop](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L198-L199) with `-O2`.
 
 Once we are done with the keyboard handler, we tell the CPU that we can [resume
-hardware interrupts](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L108-L110).
+hardware interrupts](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L156-L158).
 
-This file also has a [`kb_held`](https://github.com/fs-os/fs-os/blob/cdf18ba7a5fac81cb4d08e9b73d26be95f9c2b11/src/kernel/keyboard.c#L113-L115)
+This file also has a [`kb_held`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L161-L163)
 function for checking if a char is being held.
 
