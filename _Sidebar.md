@@ -1,0 +1,35 @@
+#### Home
+- [Home](https://github.com/fs-os/fs-os/wiki)
+
+#
+
+#### Compiling
+- [Compiling](https://github.com/fs-os/fs-os/wiki/Compiling#compiling)
+    - [Requisites](https://github.com/fs-os/fs-os/wiki/Compiling#requisites)
+    - [Building](https://github.com/fs-os/fs-os/wiki/Compiling#building)
+- [Makefile structure](https://github.com/fs-os/fs-os/wiki/Compiling#makefile-structure)
+
+#
+
+#### Kernel and bootloader
+- [Bootloader](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#bootloader)
+- [Kernel](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#kernel)
+    - [Multiboot header](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#multiboot-header)
+    - [Entry point](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#entry-point)
+    - [GDT](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#gdt)
+    - [Main function](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#main-function)
+    - [IDT](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#idt)
+    - [Heap](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#heap)
+    - [VGA](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#vga)
+    - [Framebuffer](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#framebuffer)
+    - [Framebuffer console](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#framebuffer-console)
+    - [PIT](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#pit)
+    - [PC Speaker](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#pc-speaker)
+    - [RTC](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#rtc)
+    - [Keyboard](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#keyboard)
+
+#
+
+#### Apps
+- [sh](https://github.com/fs-os/fs-os/wiki/Apps#sh)
+- [piano](https://github.com/fs-os/fs-os/wiki/Apps#piano)
