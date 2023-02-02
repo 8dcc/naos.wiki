@@ -736,7 +736,7 @@ to the screen (if the `print_chars` variable is 1), and get the status flags aga
 
 After that, we [write the key char](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L136-L139)
 to the [`getchar_line_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L59)
-array. We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L57)
+array (as long as [`getting_char`](https://github.com/fs-os/fs-os/blob/80cb16ac0e9c11fbd5e85686da6e77b93724c3c5/src/kernel/keyboard.c#L55-L56) is true, see bellow). We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L57)
 and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input chars
 until the [user finished the line](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L141-L151)
 (just like in a normal linux terminal).
@@ -744,7 +744,7 @@ until the [user finished the line](https://github.com/fs-os/fs-os/blob/423ce9add
 The [`kb_getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L194-L195)
 function returns the user chars from the keyboard once the user has finished writing
 a line (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/libk/stdio.c#L285-L286)
-is just a wrapper for `kb_getchar`, no `stdio` yet). It returns each char of the
+is just a wrapper for `kb_getchar`, no `stdio` yet). It [sets the `getting_char` variable to true](https://github.com/fs-os/fs-os/blob/80cb16ac0e9c11fbd5e85686da6e77b93724c3c5/src/kernel/keyboard.c#L208-L209) so we only get input when getchar has been called. It returns each char of the
 `getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L197)
 so gcc doesn't optimize the [while loop](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L198-L199)
 with `-O2`.
