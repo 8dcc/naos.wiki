@@ -67,6 +67,7 @@ all
  |         |-- ASM_OBJS        # Compile each object from src/kernel/*.asm (using nasm)
  |         |-- KERNEL_OBJS     # Compile each object from src/kernel/*.c   (using our cross compiler)
  |         |-- LIBK_OBJS       # Compile each object from src/libk/*.c     (using our cross compiler)
+ |         |-- APP_OBJS        # Compile each object from src/apps/*/*.c   (using our cross compiler)
  |
  |-- ISO                       # The fs-os.iso file, generated using xorriso
       |
