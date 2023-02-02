@@ -1,7 +1,7 @@
 #### Home
 - [Home](https://github.com/fs-os/fs-os/wiki)
 
-#
+***
 
 #### Compiling
 - [Compiling](https://github.com/fs-os/fs-os/wiki/Compiling#compiling)
@@ -9,7 +9,7 @@
     - [Building](https://github.com/fs-os/fs-os/wiki/Compiling#building)
 - [Makefile structure](https://github.com/fs-os/fs-os/wiki/Compiling#makefile-structure)
 
-#
+***
 
 #### Kernel and bootloader
 - [Bootloader](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#bootloader)
@@ -28,7 +28,7 @@
     - [RTC](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#rtc)
     - [Keyboard](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#keyboard)
 
-#
+***
 
 #### Apps
 - [sh](https://github.com/fs-os/fs-os/wiki/Apps#sh)
