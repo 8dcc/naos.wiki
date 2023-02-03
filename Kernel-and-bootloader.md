@@ -732,18 +732,28 @@ We get the final char to display from the current layout and store it in the
 `final_key` char variable. If the key was not pressed and it was released, or the
 char can't be printed, we don't need to do anything else. Then (just like when
 getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L130-L131)
-to the screen. We will only print the character corresponding to the key the user just pressed when the following is true:
+to the screen. We will only print the character corresponding to the key the user
+just pressed when the following is true:
 - The key was **pressed** and not **released**. [We checked this earlier](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L114-L115).
-- The char can be displayed. [We just continue](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L120-L122) if it's 0.
-- We are [getting a char](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L124-L125). If a program is sleeping, for example, we don't want to print the keys the user is pressing (Although most linux terminals would print those chars). See bellow.
-- If we are not printing "special chars" for `getchar`. In the case of [`'\n'`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L137), we [print it like any other key](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L146), but for [`'\b'`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L147) we need to check if [we actually wrote something](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L153-L155) in the `getchar_line_buf` array, so we don't delete text from another program.
-- The [`print_chars`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L183-L191) variable is 1.
+- The char can be displayed. [We just continue](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L120-L122)
+  if it's 0.
+- We are [getting a char](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L124-L125).
+  If a program is sleeping, for example, we don't want to print the keys the user is
+  pressing (Although most linux terminals would print those chars). See bellow.
+- If we are not printing "special chars" for `getchar`. In the case of [`'\n'`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L137),
+  we [print it like any other key](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L146),
+  but for [`'\b'`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L147)
+  we need to check if [we actually wrote something](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L153-L155)
+  in the `getchar_line_buf` array, so we don't delete text from another program.
+- The [`print_chars`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L183-L191)
+  variable is 1.
 
 If all those conditions are met, we print the final character normally.
 
 After that, we [write the key char](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L136-L139)
 to the [`getchar_line_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L59)
-array (as long as [`getting_char`](https://github.com/fs-os/fs-os/blob/80cb16ac0e9c11fbd5e85686da6e77b93724c3c5/src/kernel/keyboard.c#L55-L56) is true, see bellow). We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L57)
+array (as long as [`getting_char`](https://github.com/fs-os/fs-os/blob/80cb16ac0e9c11fbd5e85686da6e77b93724c3c5/src/kernel/keyboard.c#L55-L56)
+is true, see bellow). We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L57)
 and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input chars
 until the [user finished the line](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L141-L151)
 (just like in a normal linux terminal).
