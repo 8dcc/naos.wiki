@@ -203,33 +203,58 @@ After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/bl
 assembly instruction to enable the hardware interrupts (For example for the [PIT](#pit)).
 
 ### Paging
-Now that we loaded the IDT, we can detect and use interrupts. The next thing `kernel_main` does, is enable [paging](https://wiki.osdev.org/Paging). First, an explanation:
+Now that we loaded the IDT, we can detect and use interrupts. The next thing
+`kernel_main` does, is enable [paging](https://wiki.osdev.org/Paging). First, an
+explanation:
 
-Paging is a system that allows us to use logical memory by using the [MMU](https://wiki.osdev.org/Memory_Management_Unit) (Memory Management Unit). When using paging, we talk about 2 types of memory:
-- [**Physical memory**](https://wiki.osdev.org/Memory_Management#Physical_Address_Space): Uses the real locations of items in RAM. We would use physical addresses if we didn't enable paging.
-- [**Logical memory**](https://en.wikipedia.org/wiki/Logical_address): Address space at which an item appears to reside from the perspective of a process. Sometimes called virtual memory (although it refers to pages that are swapped to disk).
+Paging is a system that allows us to use logical memory by using the [MMU](https://wiki.osdev.org/Memory_Management_Unit)
+(Memory Management Unit). When using paging, we talk about 2 types of memory:
+- [**Physical memory**](https://wiki.osdev.org/Memory_Management#Physical_Address_Space):
+  Uses the real locations of items in RAM. We would use physical addresses if we
+  didn't enable paging.
+- [**Logical memory**](https://en.wikipedia.org/wiki/Logical_address): Address space
+  at which an item appears to reside from the perspective of a process. Sometimes
+  called virtual memory (although it refers to pages that are swapped to disk).
 
-With logical memory, we can **map** specific addresses (actually blocks of memory called **pages**) to physical addresses (which need to be aligned, and are called **page frames**). The MMU is responsible for using those tables (once we enable paging), and translating those addresses. When we load our filled page directory (see bellow), we will load it to the TLB (Translation lookaside buffer), which is what the MMU uses to know what logical addresses correspond to real physical addresses.
+With logical memory, we can **map** specific addresses (actually blocks of memory
+called **pages**) to physical addresses (which need to be aligned, and are called
+**page frames**). The MMU is responsible for using those tables (once we enable
+paging), and translating those addresses. When we load our filled page directory (see
+bellow), we will load it to the TLB (Translation lookaside buffer), which is what the
+MMU uses to know what logical addresses correspond to real physical addresses.
 
 For example, we could map 2 blocks like this:
 ```c
-/* Both logical (1) and physical (2) addresses are page-aligned (4096). When mapping and loading our tables, we will write to the TLB */
+/* Both logical (1) and physical (2) addresses are page-aligned (4096). When mapping
+ * and loading our tables, we will write to the TLB */
 map_block(0x2000, 0xCFF000);
 
 /* Tell the MMU to use the mapped address */
 enable_paging();
 
-/* We are writing to logical memory 0x2000, but in the physical memory we are writing to 0xCFF000 */
+/* We are writing to logical memory 0x2000, but in the physical memory we are writing
+ * to 0xCFF000 */
 uint32_t* ptr = 0x2000;
 *ptr = 1337;
 
-/* We map pages of 4096 bytes, see bellow. "ptr" now points to 0x2008 logical but 0xCFF008 physical */
+/* We map pages of 4096 bytes, see bellow. "ptr" now points to 0x2008 logical but
+ * 0xCFF008 physical */
 ptr += 2;
 *ptr = 1234;
 ```
-Okay, so how do we actually map the logical addresses to physical ones? First of all we are not mapping addresses specifically, we are mapping logical **pages** to physical **page frames**. **Pages** are just blocks of logical memory of 4KiB (what we use) or 4MiB (can be set with a specific bit in the page directory entry). We can group the physical memory in **page frames**, usually the same size as logical pages. What we want to do is map a **logical 4KiB page** to a **physical 4KiB-aligned memory location** (page frame).
+Okay, so how do we actually map the logical addresses to physical ones? First of all
+we are not mapping addresses specifically, we are mapping logical **pages** to
+physical **page frames**. **Pages** are just blocks of logical memory of 4KiB (what
+we use) or 4MiB (can be set with a specific bit in the page directory entry). We can
+group the physical memory in **page frames**, usually the same size as logical pages.
+What we want to do is map a **logical 4KiB page** to a **physical 4KiB-aligned memory
+location** (page frame).
 
-We map them using **page tables** and a **page directory**. The page directory is a 1024 entry array of `uint32_t`, and each entry of the page directory contains the address of a page table and some flags. The page table is a 1024 entry array of `uint32_t` as well, but instead the entries contain the address of a physical page frame and some flags. This is the rough structure:
+We map them using **page tables** and a **page directory**. The page directory is a
+1024 entry array of `uint32_t`, and each entry of the page directory contains the
+address of a page table and some flags. The page table is a 1024 entry array of
+`uint32_t` as well, but instead the entries contain the address of a physical page
+frame and some flags. This is the rough structure:
 ```texinfo
 (Page directory)
 +-----------+-----------+-----------+-----
@@ -261,7 +286,8 @@ We map them using **page tables** and a **page directory**. The page directory i
 ----+-----------+-----------+-----
 ```
 
-Visual C example (not accurate since the page directory does not contain page tables, but their **address**):
+Visual C example (not accurate since the page directory does not contain page tables,
+but their **address**):
 ```c
 #define PD_SIZE 1024
 #define PT_SIZE 1024
@@ -281,12 +307,30 @@ page_dir[PD_SIZE][PT_SIZE] = {
 };
 ```
 
-After enabling paging in that example, writing to address `0x0001000` would write to physical memory `0xC000000`. We are mapping `0x0001000` because its the first page frame in the page directory (first page of the first page table), and they are 4 KiB in size. Writing to address `0x0002000` would write to physical memory `0x0002000` because we mapped it to its same location. This is called **identity mapping**, or 1:1 mapping (mapping a logical address to its physical address).
+After enabling paging in that example, writing to address `0x0001000` would write to
+physical memory `0xC000000`. We are mapping `0x0001000` because its the first page
+frame in the page directory (first page of the first page table), and they are 4 KiB
+in size. Writing to address `0x0002000` would write to physical memory `0x0002000`
+because we mapped it to its same location. This is called **identity mapping**, or
+1:1 mapping (mapping a logical address to its physical address).
 
-Now that we know how paging works, lets see it in our kernel. As we said, `kernel_main` calls [`paging_init`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L57-L59). The first thing this function does is [initialize the empty page directory](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L60-L69). The page directory is [defined](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L55) in that same file. Because we need more than 1 page table for the whole memory (1024 entries * 4096 bytes per page = 4MiB mapped per page table), we [declare](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L54) an array of 1024 page tables. Keep in mind that this 2d array **will not** be the final page directory, but will be used to grab the address of each page table inside it (for the final PD).
+Now that we know how paging works, lets see it in our kernel. As we said,
+`kernel_main` calls [`paging_init`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L57-L59).
+The first thing this function does is [initialize the empty page directory](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L60-L69).
+The page directory is [defined](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L55)
+in that same file. Because we need more than 1 page table for the whole memory (1024
+entries * 4096 bytes per page = 4MiB mapped per page table), we [declare](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L54)
+an array of 1024 page tables. Keep in mind that this 2d array **will not** be the
+final page directory, but will be used to grab the address of each page table inside
+it (for the final PD).
 
 <!-- This might change in the future -->
-We now do a [1:1 mapping](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L71-L84) of the whole 4GiB memory, iterating [each page table](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L72) and [each table entry](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L73). For each entry of the current page table, we map the same physical page frame as the logical address. To [get this address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L74-L78), we get the final page index that the TLB will use:
+We now do a [1:1 mapping](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L71-L84)
+of the whole 4GiB memory, iterating [each page table](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L72)
+and [each table entry](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L73).
+For each entry of the current page table, we map the same physical page frame as the
+logical address. To [get this address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L74-L78),
+we get the final page index that the TLB will use:
 ```c
 /*
  * Where:
@@ -300,16 +344,38 @@ uint32_t final_page_number = current_table_idx * table_size + current_page_idx;
 uint32_t final_logical_address = final_page_number * page_size;
 ```
 
-This is the logical address we are mapping, and we use that same logical address as physical address (identity mapping). We also add the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L41) and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L42) PT flags.
+This is the logical address we are mapping, and we use that same logical address as
+physical address (identity mapping). We also add the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L41)
+and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L42)
+PT flags.
 
 > **Note**
-> Because the TLB only cares about 4KiB page frame addresses, it doesn't care about bits `11..0`, which are used for flags.
+> Because the TLB only cares about 4KiB page frame addresses, it doesn't care about
+> bits `11..0`, which are used for flags.
 
-When we are done filling the current table, we have just mapped 4 MiB of memory. We [write the address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L82-L83) of the page table to the current page directory entry, with the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L27) and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L28) PD flags (Note that *PD* and *PT* flags are not the same, see [enums](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L26-L52)).
+When we are done filling the current table, we have just mapped 4 MiB of memory. We
+[write the address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L82-L83)
+of the page table to the current page directory entry, with the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L27)
+and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L28)
+PD flags (Note that *PD* and *PT* flags are not the same, see [enums](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L26-L52)).
 
-Now we have mapped the full 4 GiB of ram (1024 directory entries * 1024 table entries * 4096 page size) using identity paging (each logical address is mapped to that same physical address) with the "present" and "write" flags. Before loading the page directory and enabling paging, we need to remove write permission for the read-only pages like the ones containing the `.rodata` section. The `.rodata` section contains all the string literals, which should be read-only. To get the page numbers that the `.rodata` section is using, we need the addresses of the start and end of this section. For that, we have put some symbols in our [linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script), which we [declared as `extern`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L16-L24) in this same source file. These symbols **will not** contain the address of the sections, but will instead "**be placed**" in those locations, so we can get their address by simply doing `&symbol`. Once we get the address, we [shift it 12 bits](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L86-L87) (same as dividing by 4096, the page size) to get the global page index (page number: PD entry 2, PT entry 4 -> 2052).
+Now we have mapped the full 4 GiB of ram (1024 directory entries * 1024 table entries
+* 4096 page size) using identity paging (each logical address is mapped to that same
+physical address) with the "present" and "write" flags. Before loading the page
+directory and enabling paging, we need to remove write permission for the read-only
+pages like the ones containing the `.rodata` section. The `.rodata` section contains
+all the string literals, which should be read-only. To get the page numbers that the
+`.rodata` section is using, we need the addresses of the start and end of this
+section. For that, we have put some symbols in our [linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script),
+which we [declared as `extern`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L16-L24)
+in this same source file. These symbols **will not** contain the address of the
+sections, but will instead "**be placed**" in those locations, so we can get their
+address by simply doing `&symbol`. Once we get the address, we [shift it 12 bits](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L86-L87)
+(same as dividing by 4096, the page size) to get the global page index (page number:
+PD entry 2, PT entry 4 -> 2052).
 
-We also get the global page index of the end symbol, but subtract one because the end symbol of a section is the same as the start symbol of the next one:
+We also get the global page index of the end symbol, but subtract one because the end
+symbol of a section is the same as the start symbol of the next one:
 ```texinfo
              |--- section_a_end
              |--- section_b_start
@@ -328,16 +394,25 @@ We also get the global page index of the end symbol, but subtract one because th
 (We want to remove write to the last page of section A, not the first of section B...)
 ```
 
-Once we have the global indexes of the start and end pages, we can [iterate](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L93-L96) from start to end, removing all the "write" bits from the flags of those entries.
+Once we have the global indexes of the start and end pages, we can [iterate](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L93-L96)
+from start to end, removing all the "write" bits from the flags of those entries.
 
-Now that we have our page directory loaded with all the addresses of the page tables, we can load it and enable paging. We do this using the [`load_page_dir`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L6-L7) and [`enable_paging`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L18-L19) assembly functions, defined in `src/kernel/paging_asm.asm`.
+Now that we have our page directory loaded with all the addresses of the page tables,
+we can load it and enable paging. We do this using the [`load_page_dir`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L6-L7)
+and [`enable_paging`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L18-L19)
+assembly functions, defined in `src/kernel/paging_asm.asm`.
 
-`load_page_dir` simply moves the first argument (pointer to the page directory, `[esp + 8]` after `push ebp`) to the [`cr3` register](https://en.wikipedia.org/wiki/Control_register#CR3). `enable_paging` sets the following bits to '1' in the [`cr0` register](https://en.wikipedia.org/wiki/Control_register#CR0):
+`load_page_dir` simply moves the first argument (pointer to the page directory,
+`[esp + 8]` after `push ebp`) to the [`cr3` register](https://en.wikipedia.org/wiki/Control_register#CR3).
+`enable_paging` sets the following bits to '1' in the [`cr0` register](https://en.wikipedia.org/wiki/Control_register#CR0):
 - 31: Enable paging
-- 16: Write protect. When set, the CPU can't write to read-only pages when privilege level is 0.
-- 1: Protected mode. We are in protected mode, but we still set it just to note that it is necessary for paging.
+- 16: Write protect. When set, the CPU can't write to read-only pages when privilege
+  level is 0.
+- 1: Protected mode. We are in protected mode, but we still set it just to note that
+  it is necessary for paging.
 
-With the page directory loaded and paging enabled, we can now use logical memory just like we would do normally, and the MMU will translate it.
+With the page directory loaded and paging enabled, we can now use logical memory just
+like we would do normally, and the MMU will translate it.
 
 ### Heap
 Once we load the IDT and we have paging enabled, `kernel_main` calls [`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10),
@@ -898,7 +973,9 @@ until the [user finished the line](https://github.com/fs-os/fs-os/blob/423ce9add
 The [`kb_getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L194-L195)
 function returns the user chars from the keyboard once the user has finished writing
 a line (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/libk/stdio.c#L285-L286)
-is just a wrapper for `kb_getchar`, no `stdio` yet). It [sets the `getting_char` variable to true](https://github.com/fs-os/fs-os/blob/80cb16ac0e9c11fbd5e85686da6e77b93724c3c5/src/kernel/keyboard.c#L208-L209) so we only get input when getchar has been called. It returns each char of the
+is just a wrapper for `kb_getchar`, no `stdio` yet). It [sets the `getting_char`
+variable to true](https://github.com/fs-os/fs-os/blob/80cb16ac0e9c11fbd5e85686da6e77b93724c3c5/src/kernel/keyboard.c#L208-L209)
+so we only get input when getchar has been called. It returns each char of the
 `getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L197)
 so gcc doesn't optimize the [while loop](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L198-L199)
 with `-O2`.
