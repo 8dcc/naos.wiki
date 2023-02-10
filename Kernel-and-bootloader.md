@@ -405,10 +405,10 @@ assembly functions, defined in `src/kernel/paging_asm.asm`.
 `load_page_dir` simply moves the first argument (pointer to the page directory,
 `[esp + 8]` after `push ebp`) to the [`cr3` register](https://en.wikipedia.org/wiki/Control_register#CR3).
 `enable_paging` sets the following bits to '1' in the [`cr0` register](https://en.wikipedia.org/wiki/Control_register#CR0):
-- 31: Enable paging
-- 16: Write protect. When set, the CPU can't write to read-only pages when privilege
+- `31`: Enable paging
+- `16`: Write protect. When set, the CPU can't write to read-only pages when privilege
   level is 0.
-- 1: Protected mode. We are in protected mode, but we still set it just to note that
+- `01`: Protected mode. We are in protected mode, but we still set it just to note that
   it is necessary for paging.
 
 With the page directory loaded and paging enabled, we can now use logical memory just
