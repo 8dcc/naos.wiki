@@ -9,6 +9,7 @@
     - [Requisites](https://github.com/fs-os/fs-os/wiki/Compiling#requisites)
     - [Building](https://github.com/fs-os/fs-os/wiki/Compiling#building)
 - [Makefile structure](https://github.com/fs-os/fs-os/wiki/Compiling#makefile-structure)
+    - [Linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script)
 
 #
 
