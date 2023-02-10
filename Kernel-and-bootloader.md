@@ -202,8 +202,115 @@ func:
 After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L125-L126)
 assembly instruction to enable the hardware interrupts (For example for the [PIT](#pit)).
 
+### Paging
+Now that we loaded the IDT, we can detect and use interrupts. The next thing `kernel_main` does, is enable [paging](https://wiki.osdev.org/Paging). First, an explanation:
+
+Paging is a system that allows us to use logical memory by using the [MMU](https://wiki.osdev.org/Memory_Management_Unit) (Memory Management Unit). When using paging, we talk about 2 types of memory:
+- [**Physical memory**](https://wiki.osdev.org/Memory_Management#Physical_Address_Space): Uses the real locations of items in RAM. We would use physical addresses if we didn't enable paging.
+- [**Logical memory**](https://en.wikipedia.org/wiki/Logical_address): Address space at which an item appears to reside from the perspective of a process. Sometimes called virtual memory (although it refers to pages that are swapped to disk).
+
+With logical memory, we can **map** specific addresses (actually blocks of memory called **pages**) to physical addresses (which need to be aligned, and are called **page frames**). The MMU is responsible for using those tables (once we enable paging), and translating those addresses. When we load our filled page directory (see bellow), we will load it to the TLB (Translation lookaside buffer), which is what the MMU uses to know what logical addresses correspond to real physical addresses.
+
+For example, we could map 2 blocks like this:
+```c
+/* Both logical (1) and physical (2) addresses are page-aligned (4096). When mapping and loading our tables, we will write to the TLB */
+map_block(0x2000, 0xCFF000);
+
+/* Tell the MMU to use the mapped address */
+enable_paging();
+
+/* We are writing to logical memory 0x2000, but in the physical memory we are writing to 0xCFF000 */
+uint32_t* ptr = 0x2000;
+*ptr = 1337;
+
+/* We map pages of 4096 bytes, see bellow. "ptr" now points to 0x2008 logical but 0xCFF008 physical */
+ptr += 2;
+*ptr = 1234;
+```
+Okay, so how do we actually map the logical addresses to physical ones? First of all we are not mapping addresses specifically, we are mapping logical **pages** to physical **page frames**. **Pages** are just blocks of logical memory of 4KiB (what we use) or 4MiB (can be set with a specific bit in the page directory entry). We can group the physical memory in **page frames**, usually the same size as logical pages. What we want to do is map a **logical 4KiB page** to a **physical 4KiB-aligned memory location** (page frame).
+
+We map them using **page tables** and a **page directory**. The page directory is a 1024 entry array of `uint32_t`, and each entry of the page directory contains the address of a page table and some flags. The page table is a 1024 entry array of `uint32_t` as well, but instead the entries contain the address of a physical page frame and some flags. This is the rough structure:
+```texinfo
+(Page directory)
++-----------+-----------+-----------+-----
+| 0xCCD5000 | 0xCCD5400 | 0xCCD5800 | ...
++-----------+-----------+-----------+-----
+      |
+      v (PD entry)
++---------------------------------------+----------------------+
+| Bits 12..31 of the page table address | Bits 11..0 are flags |
++---------------------------------------+----------------------+
+      |
+      v (Page table - 0xCCD5000 is just an example, it would be &first_page_table[0])
++-----------+-----------+-----------+-----
+| 0xC000000 | 0x0002000 | 0xFFD3000 | ...
++-----------+-----------+-----------+-----
+      |           |
+      |           |---> 0x0002000: Second page frame (PD 0 and PT 1) of 4KiB.
+      |
+      |---> 0x0001000: First page frame (PD 0 and PT 0) of 4KiB.
+      |
+      v (PT entry)
++----------------------------------------+----------------------+
+| Bits 12..31 of the physical page frame | Bits 11..0 are flags |
++----------------------------------------+----------------------+
+      |
+      v (Page frame - Physical 4KiB-aligned location)
+----+-----------+-----------+-----
+... | 0xC000000 | 0xC000001 | ...
+----+-----------+-----------+-----
+```
+
+Visual C example (not accurate since the page directory does not contain page tables, but their **address**):
+```c
+#define PD_SIZE 1024
+#define PT_SIZE 1024
+
+page_dir[PD_SIZE][PT_SIZE] = {
+    /* First page table */
+    {
+        0xC000000,
+        0x0002000,
+        0xFFD3000,
+        /* ... */
+    },
+    {
+        /* ... */
+    },
+    /* ... */
+};
+```
+
+After enabling paging in that example, writing to address `0x0001000` would write to physical memory `0xC000000`. We are mapping `0x0001000` because its the first page frame in the page directory (first page of the first page table), and they are 4 KiB in size. Writing to address `0x0002000` would write to physical memory `0x0002000` because we mapped it to its same location. This is called **identity mapping**, or 1:1 mapping (mapping a logical address to its physical address).
+
+Now that we know how paging works, lets see it in our kernel. As we said, `kernel_main` calls [`paging_init`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L57-L59). The first thing this function does is [initialize the empty page directory](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L60-L69). The page directory is [defined](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L55) in that same file. Because we need more than 1 page table for the whole memory (1024 entries * 4096 bytes per page = 4MiB mapped per page table), we [declare](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L54) an array of 1024 page tables. Keep in mind that this 2d array **will not** be the final page directory, but will be used to grab the address of each page table inside it (for the final PD).
+
+<!-- This might change in the future -->
+We now do a [1:1 mapping](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L71-L84) of the whole 4GiB memory, iterating [each page table](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L72) and [each table entry](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L73). For each entry of the current page table, we map the same physical page frame as the logical address. To [get this address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L74-L78), we get the final page index that the TLB will use:
+```c
+/*
+ * Where:
+ *   - current_table_index is the current iteration in the page directory
+ *   - table_size is the number of entries of the page table (1024)
+ *   - current_page_index is the current iteration of the page table
+ */
+uint32_t final_page_number = current_table_idx * table_size + current_page_idx;
+
+/* The logical address corresponding to the current page */
+uint32_t final_logical_address = final_page_number * page_size;
+```
+
+This is the logical address we are mapping, and we use that same logical address as physical address (identity mapping). We also add the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L41) and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L42) PT flags.
+
+> **Note**
+> Because the TLB only cares about 4KiB page frame addresses, it doesn't care about bits `11..0`, which are used for flags.
+
+When we are done filling the current table, we have just mapped 4 MiB of memory. We [write the address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L82-L83) of the page table to the current page directory entry, with the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L27) and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L28) PD flags (Note that *PD* and *PT* flags are not the same, see [enums](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L26-L52)).
+
+<!-- TODO: rodata and linker script stuff, PD load and enable -->
+
 ### Heap
-Once we load the IDT, `kernel_main` calls [`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10),
+Once we load the IDT and we have paging enabled, `kernel_main` calls [`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10),
 which initializes the memory region used for allocating memory. The allocation system
 is pretty simple: We have a big memory area ([25MiB](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L8))
 that is meant for runtime allocation. This memory area ([heap](https://en.wikipedia.org/wiki/Memory_management#HEAP))
