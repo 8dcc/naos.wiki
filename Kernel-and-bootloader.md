@@ -359,14 +359,14 @@ of the page table to the current page directory entry, with the [present](https:
 and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L28)
 PD flags (Note that *PD* and *PT* flags are not the same, see [enums](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L26-L52)).
 
-Now we have mapped the full 4 GiB of ram (1024 directory entries * 1024 table entries
-* 4096 page size) using identity paging (each logical address is mapped to that same
-physical address) with the "present" and "write" flags. Before loading the page
-directory and enabling paging, we need to remove write permission for the read-only
-pages like the ones containing the `.rodata` section. The `.rodata` section contains
-all the string literals, which should be read-only. To get the page numbers that the
-`.rodata` section is using, we need the addresses of the start and end of this
-section. For that, we have put some symbols in our [linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script),
+Now we have mapped the full 4 GiB of ram (1024 directory entries * 1024 table
+entries * 4096 page size) using identity paging (each logical address is mapped to
+that same physical address) with the "present" and "write" flags. Before loading the
+page directory and enabling paging, we need to remove write permission for the
+read-only pages like the ones containing the `.rodata` section. The `.rodata` section
+contains all the string literals, which should be read-only. To get the page numbers
+that the `.rodata` section is using, we need the addresses of the start and end of
+this section. For that, we have put some symbols in our [linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script),
 which we [declared as `extern`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L16-L24)
 in this same source file. These symbols **will not** contain the address of the
 sections, but will instead "**be placed**" in those locations, so we can get their
