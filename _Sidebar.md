@@ -20,6 +20,7 @@
     - [GDT](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#gdt)
     - [Main function](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#main-function)
     - [IDT](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#idt)
+    - [Paging](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#paging)
     - [Heap](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#heap)
     - [VGA](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#vga)
     - [Framebuffer](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#framebuffer)
