@@ -89,3 +89,21 @@ sysroot in our main project by using:
 The `*_OBJS` targets are defined in the [`config.mk`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/config.mk#L19-L31)
 file, and contain all **the `*.o`** files of each target (kernel sources, assembly
 kernel sources, libc and libk objects, ...).
+
+### Linker script
+
+The once all the dependencies of KERNEL_BIN are satisfied, we [link the object files](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/Makefile#L101) into `fs-os.bin` (in this case we use the compiler for linking as well). The compiler uses a linker script located in [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/main/cfg/linker.ld), which is passed with the `-T` parameter to gcc.
+
+This linker script [sets the current position](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/cfg/linker.ld#L7-L9) to 1 MiB so the kernel is loaded there initially, and for each section it declares a [4KiB-aligned symbol](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/cfg/linker.ld#L15-L16) that marks the start and end of each section (Used for [paging](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#paging), for example).
+
+The section order is the following:
+1. `.text` (First of all is the multiboot header for the bootloader)
+2. `.rodata` (All `.rodata.*`)
+3. `.data`
+4. `.bss`
+
+The linked binary layout can be checked using the following commands:
+```bash
+readelf -l --wide fs-os.bin          # Layout of the elf file
+nm fs-os.bin | grep "search term"    # Search the address of a symbol or section
+```
