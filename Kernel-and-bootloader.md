@@ -293,8 +293,7 @@ but their **address**):
 #define PT_SIZE 1024
 
 page_dir[PD_SIZE][PT_SIZE] = {
-    /* First page table */
-    {
+    {   /* First page table */
         0xC000000,
         0x0002000,
         0xFFD3000,
@@ -349,7 +348,7 @@ physical address (identity mapping). We also add the [present](https://github.co
 and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L42)
 PT flags.
 
-> **Note**
+> **Note**  
 > Because the TLB only cares about 4KiB page frame addresses, it doesn't care about
 > bits `11..0`, which are used for flags.
 
@@ -417,13 +416,18 @@ like we would do normally, and the MMU will translate it.
 ### Heap
 Once we load the IDT and we have paging enabled, `kernel_main` calls [`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10),
 which initializes the memory region used for allocating memory. The allocation system
-is pretty simple: We have a big memory area ([25MiB](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L8))
+is pretty simple: We have a memory area ([50MiB](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L8))
 that is meant for runtime allocation. This memory area ([heap](https://en.wikipedia.org/wiki/Memory_management#HEAP))
 is divided into **blocks** of memory that each program requests. To separate these
 blocks, we use a [8 byte aligned](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L25-L28)
 **header** struct that stores some information about the current block and the next
-one (Note: When we talk about headers we are talking about the [`Block`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L10-L16)
-struct). The structure of the header is the following:
+one.
+
+> **Note**  
+> When we talk about headers we are talking about the [`Block`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L10-L16)
+> struct.
+
+The structure of the header is the following:
 - `header.ptr`: The address of the actual block of memory we can use. Should be the
   address of the header plus the size of the header.
 - `header.next`: The address of the next header. Null if it's the last block.
@@ -658,9 +662,10 @@ font_arr[256][] = {
 To make it easier, there are [defines](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/font_defines.h)
 for the bytes of the font rows. You can see an example on the [main font file](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/main_font.h).
 
-*Note: The main font is currently [cozette](https://github.com/slavfox/Cozette) and
-[bdf2c](https://github.com/pixelmatix/bdf2c) was used to convert it. Huge credits to
-both of those repos.*
+> **Note**  
+> The main font is currently [cozette](https://github.com/slavfox/Cozette) and
+> [bdf2c](https://github.com/pixelmatix/bdf2c) was used to convert it. Huge credits to
+> both of those repos.
 
 The `get_font_bit` function accesses the char index of the font array, the row index
 of the font (*y*) and the **bit** for the current column (*x*).
@@ -826,9 +831,10 @@ hardware interrupt of the first Programmable Interrupt Controller (Interrupt 33)
 specifically map the [`irq_kb`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L64-L76)
 assembly function. This assembly function is just a wrapper for `kb_handler`. Note
 that this function also [clears the direction flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L70-L73)
-with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction.
+with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction. This
+is required by the System V ABI.
 
-<!-- TODO: It's not very clear why we need the "cld" part -->
+<!-- TODO: Link to system v abi -->
 
 The `irq_kb` assembly function calls the [`kb_handler`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L86-L88)
 function, located inside `src/kernel/keyboard.c`. This function first reads the
