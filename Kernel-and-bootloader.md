@@ -829,12 +829,18 @@ structs. These structs are defined in `src/kernel/include/kernel/datetime.h`.
 As you saw in the [IDT](#idt) section, we mapped the keyboard handler to the second
 hardware interrupt of the first Programmable Interrupt Controller (Interrupt 33). We
 specifically map the [`irq_kb`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L64-L76)
-assembly function. This assembly function is just a wrapper for `kb_handler`. Note
-that this function also [clears the direction flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L70-L73)
-with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction. This
-is required by the System V ABI.
+assembly function. This assembly function is just a wrapper for `kb_handler`.
 
-<!-- TODO: Link to system v abi -->
+Note that this function also [clears the direction flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L70-L73)
+with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction. This
+is required by the [i386 System V ABI](https://www.sco.com/developers/devspecs/abi386-4.pdf) (This document contains really useful information):
+
+> **i386 System V ABI - Registers and the Stack Frame (Page 38)**  
+> The flags register contains the system flags, such as the direction
+> flag and the carry flag. The direction flag must be set to the
+> "forward" (that is, zero) direction before entry and upon exit
+> from a function. Other user flags have no specified role in the
+> standard calling sequence and are not preserved.
 
 The `irq_kb` assembly function calls the [`kb_handler`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L86-L88)
 function, located inside `src/kernel/keyboard.c`. This function first reads the
