@@ -43,7 +43,7 @@ The layout of the final linked kernel binary (and the entry point) is specified 
 the [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/cfg/linker.ld#L3-L4)
 linker script. The first thing the kernel does is load the 16KiB stack we allocated
 in that same file (In the `.bss` section) into `ESP`. Then, before calling
-`kernel_main`, we call [`gdt_init`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L63-L64),
+`kernel_main`, we call [`gdt_init`](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L80-L81),
 which loads the [Global Descriptor Table](https://wiki.osdev.org/GDT) we allocate on
 that same file, using the `lgdt` assembly instruction.
 
@@ -81,19 +81,25 @@ Note that the **type flags** change depending on our **type bit**. If if instead
 
 We will need to fill the GDT with different entries with that structure. The first
 item of the GDT is the **Null Descriptor**. All the bytes are set to 0, but it
-doesn't really matter as long as the **Present bit** is 0. Next is the [kernel code](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L13-L19)
-descriptor and [kernel data](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L20-L26)
-descriptor. We could add more descriptors (userspace, task state, etc.), but for now
-we don't need them.
+doesn't really matter as long as the **Present bit** is 0. Next is the [kernel code](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L13-L19)
+descriptor, [kernel data](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L20-L26)
+descriptor, [user code](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L27-L33)
+descriptor and [user data](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L34-L40)
+descriptor.
+
+<!-- TODO: tss -->
 
 However, the `lgdt` instruction doesn't want the GDT address, but the address of a
-[GDT descriptor](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L29-L31)
+[GDT descriptor](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L44-L46)
 struct containing the GDT size minus 1 and the GDT address. To get the GDT size, we
 put a label on top of the struct and another one at the bottom, and we calculate the
-difference between the 2. We also need to [set the last bit](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L68-L72)
-of the `cr0` register to 1, and do a [far jump](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/gdt.asm#L74-L76),
-which is just a jump to another segment. We do this jump specifying the segment
-(kernel code) and the offset, in this case the label bellow.
+difference between the 2. We also need to [set the first bit](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L86-L88)
+of the `cr0` register to 1 (enable protected mode, which should be set to 1 by the
+bootloader), and do a [far jump](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L91-L93),
+which is just a jump to another segment. We do this jump specifying the [segment](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L48-L51)
+(offset of the segment in the GDT), in this case kernel code, and the jump offset,
+in this case the [label bellow](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L95-L96)
+which just returns to `_start`.
 
 ### Main function
 After loading the GDT from the assembly we can call our main C function,
