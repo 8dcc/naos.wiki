@@ -585,7 +585,7 @@ Once we initialize the framebuffer, we can use those functions to draw pixels on
 screen. We can use this to draw our own characters and make our own console. All the
 related functions can be found in [`src/kernel/framebuffer_console.c`](https://github.com/fs-os/fs-os/blob/main/src/kernel/framebuffer_console.c).
 
-`kernel_main` calls [`fbc_init`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L65-L68)
+`kernel_main` calls [`fbc_init`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L64-L67)
 with the following parameters:
 - `y`: Y position of the console on the screen in pixels.
 - `x`: X position of the console on the screen in pixels.
@@ -593,53 +593,55 @@ with the following parameters:
 - `w`: Width of the console on the screen in pixel.
 - `font`: A pointer to a font struct of the font we are going to use. See bellow.
 
-The first thing this function will do is initialize the static [global vars](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L11-L29).
-Then it gets the [size of the console](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L74-L76)
-in chars, and stores them in [`g_ch` and `g_cw`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L19-L20).
-The number of chars of the console will be the size of the console in pixels divided
-by the final width or height of the font (Final because it needs to multiply it by
-the font scale). It also saves the font pointer so it can be used by other functions.
+The first thing this function will do is initialize the main framebuffer console context ([`fbc_ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L19-L33) struct). The first struct is declared in that same file as static ([`_first_ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L16-L27)) but is only used to initialize the [`ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L28) pointer. This pointer to the current fbc context is meant to replace the old static global vars (see [old globals](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L11-L29)), making it possible for apps to switch context (for example the [curses lib](https://github.com/fs-os/fs-os/blob/main/src/libc/curses.c)).
 
-This static vars also have [`cur_y` and `cur_x`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L82-L83),
-which are used by the functions to know where to put the next char. We also store a
-[`color_pair`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/color.h#L7-L10),
+It gets the [size of the console](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L73-L75)
+in chars, and stores them in [`ctx->ch_h` and `ctx->ch_w`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L25-L26).
+The number of chars of the console will be the size of the console in pixels divided
+by the width or height of the font. It also saves the font pointer in that struct so it can be used by other functions (usually other framebuffer console functions, like [`fbc_putchar`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L310)).
+
+This struct also contains [`cur_y` and `cur_x`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L31-L32),
+which are used by the functions to know where to put the next char. You can think of it as a "current cursor/console location". We also store a
+[`color_pair`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/color.h#L7-L10),
 which contains a foreground and background, in this case used to know the current
 colors for printing. The colors are just 32 bit unsigned integers, and the struct is
 defined in [`src/kernel/include/kernel/color.h`](https://github.com/fs-os/fs-os/blob/main/src/kernel/include/kernel/color.h).
 This file also contains the `#define`'s for the [color palette](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/color.h#L22),
 which should be used for consistency across functions when printing text.
 
+This file also has a static boolean variable used to know if we should shift the console text on the next printed char. This is needed so we don't shift the console when printing a line like `"test\n"`, leaving an empty line at the bottom. If we print that, we should shift on the next char and then continue printing. Not using this method also created a slight black blinking effect when scrolling, because it was instantly clearing and shifting the line it just printed. See `fbc_putchar` explanation bellow for more info.
+
 Finally, the `fbc_init` function allocates the needed **entries** (one for each
-console char) using [`malloc`](#heap). The [`fbc_entry`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/framebuffer_console.h#L11-L16)
-struct is defined in `src/kernel/include/kernel/framebuffer_console` and it contains
+console char) using [`malloc`](#heap). The [`fbc_entry`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L12-L17)
+struct is defined in `src/kernel/include/kernel/framebuffer_console.h` and it contains
 the 8 bit character of the console, the foreground color of that character and the
 foreground color. `fbc_init` initializes the entry array we just allocated by 
-calling [`fbc_clear`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L92-L93)
-and displays the changes on the screen by calling [`fbc_refresh`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L231-L235).
+calling [`fbc_clear`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L103-L105)
+and displays the changes on the screen by calling [`fbc_refresh`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L349-L353).
 The `fbc_refresh` function updates each character on the screen, so it should not be
 used for every change we make to the console array. Instead, we update the needed
 pixels when we draw each char.
 
 For drawing the actual font characters on the screen we can use the inline function
-[`fbc_refresh_entry`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L33-L35)
+[`fbc_refresh_entry`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L36-L38)
 This function does the following:
 1. Get the specific `fbc_entry` of the array from the y and x parameters.
 2. Iterate the font height and width (see bellow).
 3. Get the final position of the current font pixel on the screen:
-    - Get the framebuffer console offsets (`g_y` and `g_x`)
+    - Get the framebuffer console offsets (`ctx->y` and `ctx->x`)
     - Convert the position inside the framebuffer console array to pixels (array
-      position * font height * font scale). This will give us the pixel position of 
+      position * font height). This will give us the pixel position of 
       the first pixel of the char on the framebuffer (not on the screen).
     - Get the current pixel offset of the font position we are trying to draw.
     - Add those 3 values to get the real screen position of the pixel we want to
       draw.
 4. Check if we should draw the current font pixel or not by calling the inline
-   function [`get_font_bit`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/font.h#L15-L18),
+   function [`get_font_bit`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/font.h#L14-L18),
    defined in `src/kernel/include/kernel/font.h` (see bellow).
 
-The [font struct](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/font.h#L7-L13)
-is defined in `src/kernel/include/kernel/font.h` and it contains the width, height,
-scale of each char; the name of the font, and a pointer to the font character array.
+The [font struct](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/font.h#L7-L12)
+is defined in `src/kernel/include/kernel/font.h` and it contains the width and height of the chars in px,
+the name of the font, and a pointer to the font character array.
 The fonts have the following format:
 ```c
 font_arr[256][] = {
@@ -666,7 +668,7 @@ font_arr[256][] = {
 };
 ```
 To make it easier, there are [defines](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/font_defines.h)
-for the bytes of the font rows. You can see an example on the [main font file](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/main_font.h).
+for the bytes of the font rows. You can see an example on the [main font file](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/fonts/main_font.h).
 
 > **Note**  
 > The main font is currently [cozette](https://github.com/slavfox/Cozette) and
@@ -677,23 +679,23 @@ The `get_font_bit` function accesses the char index of the font array, the row i
 of the font (*y*) and the **bit** for the current column (*x*).
 
 In that same file there are also other useful functions for writing text like
-[`fbc_write`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L116-L117),
+[`fbc_write`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L128-L130),
 [`fbc_sprint`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L122-L124)
-or [`fbc_putchar`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L181-L182).
-Currently libk's [`putchar`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/libk/stdio.c#L270-L271)
+or [`fbc_putchar`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L135-L137).
+Currently libk's [`putchar`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/libk/stdio.c#L359-L360)
 is just a wrapper for `fbc_putchar`.  This function does the following:
 1. Check if the char is `'\n'`, since we don't treat it as a normal char. If it is a
    newline:
-    - Write the newline char to the `g_fbc` array, because although we don't print
+    - Write the newline char to the `ctx->fbc` array, because although we don't print
       it, it's useful to know where the line ends.
     - If the terminal isn't full, jump to the next line, if it is full, **store**
       that we want to shift the rows and stay on the last line (see bellow).
     - Reset the *x* position.
-2. Check if the char is `'\t'`, since we want to print [~](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L203)
-   [4](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/framebuffer_console.h#L9)
+2. Check if the char is `'\t'`, since we want to print [~](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L174-L175)
+   [4](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L10)
    spaces instead (Calling `fbc_putchar` recursively).
-3. If it's a normal char, append it to `g_fbc` at the current *y* and *x* positions
-   (`cur_y` and `cur_x`).
+3. If it's a normal char, append it to `ctx->fbc` at the current *y* and *x* positions
+   (`ctx->cur_y` and `ctx->cur_x`).
 4. Refresh on the screen **only** the current char that we just printed.
 5. Increase the *x* position and check if we reached the end of the line (jump to the
    next one).
@@ -701,16 +703,16 @@ is just a wrapper for `fbc_putchar`.  This function does the following:
 When we encounter a newline, or if the line we are printing is too long, we want to
 jump to the next line and set the position to 0. If we did this immediately (for
 example when we encountered a newline), it would print the current line and instantly
-shift the array, leaving the last line empty. Instead, we use the [`should_shift`](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/framebuffer_console.c#L31-L33)
-global variable to store that we want to shift the console [the next time](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/framebuffer_console.c#L195-L201)
+shift the array, leaving the last line empty. Instead, we use the [`should_shift`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L30-L32)
+global variable to store that we want to shift the console [the next time](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L247-L254)
 we print a char.
 
 There are also some other functions for setting the current colors for the next
-print. See [`fbc_getcols`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L304-L305),
-[`fbc_setcol`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L310-L311),
-[`fbc_setfore`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L316-L317),
-[`fbc_setback`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L321-L322)
-and [`fbc_setcol_rgb`](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L326-L327).
+print. See [`fbc_getcols`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L425-L426),
+[`fbc_setcol`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L431-L432),
+[`fbc_setfore`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L437-L438),
+[`fbc_setback`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L442-L443)
+and [`fbc_setcol_rgb`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L447-L449).
 
 ### PIT
 Next thing `kernel_main` does is [set up the PIT](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/kernel.c#L180-L181),
