@@ -5,9 +5,9 @@ The limine repo is cloned and built with the [`limine`](https://github.com/fs-os
 make target, and we only need to do this once.
 
 We need the limine bootloader binary for the final ISO. In the [`fs-os.iso`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/Makefile#L64-L73)
-target we copy 2 files, `limine/limine.sys` and `limine/limine-cd.bin`. We also copy
-the limine configuration from `cfg/limine.cfg`, which specifies the boot protocol we
-are using and the path to the kernel binary inside the ISO.
+target we copy 2 files, `limine/limine.sys` and `limine/limine-cd.bin`. We also
+copy the limine configuration from `cfg/limine.cfg`, which specifies the boot
+protocol we are using and the path to the kernel binary inside the ISO.
 
 # Kernel
 ### Multiboot header
@@ -27,10 +27,10 @@ Flag name     | Expression                         | Final value    | Descriptio
 
 With this flags we ask for memory map and graphics mode.
 
-We place the values in the `.multiboot` section, which we place first on the final
-kernel binary (See [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/cfg/linker.ld#L18))
-for the bootloader. In this multiboot header we also have 5 empty double words for
-different addresses, and 4 fields related to the graphics mode:
+We place the values in the `.multiboot` section, which we place first on the
+final kernel binary (See [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/cfg/linker.ld#L18))
+for the bootloader. In this multiboot header we also have 5 empty double words
+for different addresses, and 4 fields related to the graphics mode:
 - Mode type: 0, Linear. 1 would mean EGA-standard text mode.
 - Width: 0. We could specify a default width and height, but we want the default
   values (usually the max resolution the bootloader detects).
@@ -39,49 +39,51 @@ different addresses, and 4 fields related to the graphics mode:
 
 ### Entry point
 The entry point of the kernel is `_start`, and its defined in [`src/kernel/boot.asm`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/boot.asm#L67).
-The layout of the final linked kernel binary (and the entry point) is specified in
-the [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/cfg/linker.ld#L3-L4)
-linker script. The first thing the kernel does is load the 16KiB stack we allocated
-in that same file (In the `.bss` section) into `ESP`. Then, before calling
-`kernel_main`, we call [`gdt_init`](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L80-L81),
-which loads the [Global Descriptor Table](https://wiki.osdev.org/GDT) we allocate on
-that same file, using the `lgdt` assembly instruction.
+The layout of the final linked kernel binary (and the entry point) is specified
+in the [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/cfg/linker.ld#L3-L4)
+linker script. The first thing the kernel does is load the 16KiB stack we
+allocated in that same file (In the `.bss` section) into `ESP`. Then, before
+calling `kernel_main`, we call [`gdt_init`](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L80-L81),
+which loads the [Global Descriptor Table](https://wiki.osdev.org/GDT) we
+allocate on that same file, using the `lgdt` assembly instruction.
 
 ### GDT
-The GDT contains information about memory segments. The GDT entry structure is a bit
-complex, and you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor).
-The entry struct contains the segment's Base (Address in memory), its Limit (Size in
-bytes - 1) and the following flags:
-- The first 4 bits of first byte (first flag byte starting from the entry address,
-  from the top) correspond to the **Present**, **Privilege** and **Type** flags.
+The GDT contains information about memory segments. The GDT entry structure is
+a bit complex, and you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor).
+The entry struct contains the segment's Base (Address in memory), its Limit
+(Size in bytes - 1) and the following flags:
+- The first 4 bits of first byte (first flag byte starting from the entry
+  address, from the top) correspond to the **Present**, **Privilege** and
+  **Type** flags.
     - The first **Present** byte is 1 if the segment is used.
-    - The **Privilege** field is 2 bits (00) and represents the ring (in our case
-      ring 0).
-    - The last bit of this first half is the **Type bit**. Should be 1 if code or 0
-      if data. In the first case code, in the second data.
+    - The **Privilege** field is 2 bits (00) and represents the ring (in our
+      case ring 0).
+    - The last bit of this first half is the **Type bit**. Should be 1 if code
+      or 0 if data. In the first case code, in the second data.
 - The last 4 bits of the byte, are the **Type flags**.
     - First bit is the **Code** flag, which indicates if there is code in that
       segment. In that case 1.
-    - Next is the **Conforming** flag. It is 1 if we are able to execute this code
-      from lower privilege segments. Because it's the highest privilege segment, we
-      set it to 1.
-    - Then is the **Readable** bit, which is 1 if we can read constants from that
-      segment.
-    - The last bit is the **Accessed** bit, which is managed by the CPU so we set it
-      to 0.
+    - Next is the **Conforming** flag. It is 1 if we are able to execute this
+      code from lower privilege segments. Because it's the highest privilege
+      segment, we set it to 1.
+    - Then is the **Readable** bit, which is 1 if we can read constants from
+      that segment.
+    - The last bit is the **Accessed** bit, which is managed by the CPU so we
+      set it to 0.
 - The first half of the second byte corresponds to **Other flags**.
-    - The first bit corresponds to **Granularity**, which indicates if the limit is
-      expressed in bytes or in 4k byte regions. In our case 1.
+    - The first bit corresponds to **Granularity**, which indicates if the
+      limit is expressed in bytes or in 4k byte regions. In our case 1.
     - Next bit is the **32 bit** flag, which is 1 if we are 32 bits.
     - Last 2 bits are for 64 bits, so we set them to 0.
 
-Note that the **type flags** change depending on our **type bit**. If if instead of
-"Code", the segment is set to "Data", the flags would be **Direction** and
-**Writable** instead of **Conforming** and **Readable**.
+Note that the **type flags** change depending on our **type bit**. If if
+instead of "Code", the segment is set to "Data", the flags would be
+**Direction** and **Writable** instead of **Conforming** and **Readable**.
 
-We will need to fill the GDT with different entries with that structure. The first
-item of the GDT is the **Null Descriptor**. All the bytes are set to 0, but it
-doesn't really matter as long as the **Present bit** is 0. Next is the [kernel code](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L13-L19)
+We will need to fill the GDT with different entries with that structure. The
+first item of the GDT is the **Null Descriptor**. All the bytes are set to 0,
+but it doesn't really matter as long as the **Present bit** is 0.
+Next is the [kernel code](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L13-L19)
 descriptor, [kernel data](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L20-L26)
 descriptor, [user code](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L27-L33)
 descriptor and [user data](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L34-L40)
@@ -89,44 +91,44 @@ descriptor.
 
 <!-- TODO: tss -->
 
-However, the `lgdt` instruction doesn't want the GDT address, but the address of a
-[GDT descriptor](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L44-L46)
-struct containing the GDT size minus 1 and the GDT address. To get the GDT size, we
-put a label on top of the struct and another one at the bottom, and we calculate the
-difference between the 2. We also need to [set the first bit](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L86-L88)
-of the `cr0` register to 1 (enable protected mode, which should be set to 1 by the
-bootloader), and do a [far jump](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L91-L93),
+However, the `lgdt` instruction doesn't want the GDT address, but the address
+of a [GDT descriptor](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L44-L46)
+struct containing the GDT size minus 1 and the GDT address. To get the GDT
+size, we put a label on top of the struct and another one at the bottom, and we
+calculate the difference between the 2. We also need to [set the first bit](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L86-L88)
+of the `cr0` register to 1 (enable protected mode, which should be set to 1 by
+the bootloader), and do a [far jump](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L91-L93),
 which is just a jump to another segment. We do this jump specifying the [segment](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L48-L51)
-(offset of the segment in the GDT), in this case kernel code, and the jump offset,
-in this case the [label bellow](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L95-L96)
+(offset of the segment in the GDT), in this case kernel code, and the jump
+offset, in this case the [label bellow](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L95-L96)
 which just returns to `_start`.
 
 ### Main function
 After loading the GDT from the assembly we can call our main C function,
-`kernel_main`. Before we do this, we need to `push ebx` to the stack as argument for
-the function. From the multiboot standard:
+`kernel_main`. Before we do this, we need to `push ebx` to the stack as
+argument for the function. From the multiboot standard:
 > ‘EBX’ - Must contain the 32-bit physical address of the Multiboot information
 > structure provided by the boot loader (see [Boot information format](https://www.gnu.org/software/grub/manual/multiboot/multiboot.html#Boot-information-format)).
 
-The bootloader (limine in our case) should load this multiboot information struct
-into `ebx`, so we can pass it to the C function as a `Multiboot*` (Pointer to a
-multiboot info struct). This structure is defined in
+The bootloader (limine in our case) should load this multiboot information
+struct into `ebx`, so we can pass it to the C function as a `Multiboot*`
+(Pointer to a multiboot info struct). This structure is defined in
 [`src/kernel/include/kernel/multiboot.h`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/include/kernel/multiboot.h).
 For now, we only care about the following elements:
 ```c
-uint32_t flags;             /* Flags indicating what information is available */
+uint32_t flags;      /* Flags indicating what information is available */
 
-uint32_t mem_lower;        /* system memory starting from 0 MiB */
-uint32_t mem_upper;        /* system memory starting from 1 MiB */
+uint32_t mem_lower;  /* system memory starting from 0 MiB */
+uint32_t mem_upper;  /* system memory starting from 1 MiB */
 
 /* ... */
 
-uint64_t framebuffer_addr;        /* address of the pixel framebuffer, should be under 4GiB */
-uint32_t framebuffer_pitch;       /* bytes per row (w * bpp / 8) */
-uint32_t framebuffer_width;       /* width of the final framebuffer returned from the bootloader */
-uint32_t framebuffer_height;      /* height of the framebuffer */
-uint8_t framebuffer_bpp;          /* bits per pixel of the framebuffer */
-uint8_t framebuffer_type;         /* final type of the framebuffer. Can be 0, 1 or 2, we want 1 (RGB) */
+uint64_t framebuffer_addr;   /* address of the pixel framebuffer, should be under 4GiB */
+uint32_t framebuffer_pitch;  /* bytes per row (w * bpp / 8) */
+uint32_t framebuffer_width;  /* width of the final framebuffer returned from the bootloader */
+uint32_t framebuffer_height; /* height of the framebuffer */
+uint8_t framebuffer_bpp;     /* bits per pixel of the framebuffer */
+uint8_t framebuffer_type;    /* final type of the framebuffer. Can be 0, 1 or 2, we want 1 (RGB) */
 ```
 
 The `mem_*` fields are used to know how much memory we have, the `framebuffer_*`
@@ -136,59 +138,62 @@ console, images, etc. (See [framebuffer](#framebuffer)).
 ### IDT
 Now we are in the [main kernel function](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/kernel.c#L143).
 The first thing we have to set up is the IDT, or [Interrupt Descriptor Table](https://wiki.osdev.org/IDT).
-It is similar in structure to the GDT, but instead of segments, this table is used
-for managing [interrupts](https://wiki.osdev.org/Interrupts) and [execptions](https://wiki.osdev.org/Exceptions)
-(which is a type of interrupt on itself). We do this by creating this [descriptor
-table](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L16-L17)
+It is similar in structure to the GDT, but instead of segments, this table is
+used for managing [interrupts](https://wiki.osdev.org/Interrupts) and [execptions](https://wiki.osdev.org/Exceptions)
+(which is a type of interrupt on itself). We do this by creating this
+[descriptor table](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L16-L17)
 containing [entries](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/include/kernel/idt.h#L39-L45)
 that give information about the ISRs ([Interrupt Service Routines](https://wiki.osdev.org/Interrupt_Service_Routines))
-of each interrupt number, plus some other flags and information. This table is 256
-entries long, but we don't have to fill it entirely because, just like the GDT, each
-entry has flags that contain the **Present bit**, which indicates if the entry is
-present (valid) or not. Many elements can cause interrupts of different types:
-- [Exceptions](https://wiki.osdev.org/Exceptions): Generated by the CPU to indicate
-  an event that indicates attention (Division by 0, page fault, etc.).
+of each interrupt number, plus some other flags and information. This table is
+256 entries long, but we don't have to fill it entirely because, just like the
+GDT, each entry has flags that contain the **Present bit**, which indicates if
+the entry is present (valid) or not. Many elements can cause interrupts of
+different types:
+- [Exceptions](https://wiki.osdev.org/Exceptions): Generated by the CPU to
+  indicate an event that indicates attention (Division by 0, page fault, etc.).
 - [IRQs](https://en.wikipedia.org/wiki/Interrupt_request_(PC_architecture)):
   Interrupt requests or hardware interrupts. These are generated by a device to
   indicate that an event happened (Key press, mouse movement, etc.).
 - [Software interrupts](https://en.wikipedia.org/wiki/Operating_system#Software_interrupt):
-  These are generated by software and are normally used for syscalls (For example
-  `int 0x80` from linux).
+  These are generated by software and are normally used for syscalls (For
+  example `int 0x80` from linux).
 
-Each of this interrupts, have a number (the index on the IDT), and that entry of the
-IDT is used to indicate the interrupt service routine (ISR) for that interrupt, which
-is just a piece of code that the CPU jumps to when that exception occurs. This
-exceptions are defined in [`src/kernel/idt_asm.asm`](https://github.com/fs-os/fs-os/blob/31fabf5ca3d606b1a149077d29a4c4cd5e0f1fcb/src/kernel/idt_asm.asm#L28-L29)
+Each of this interrupts, have a number (the index on the IDT), and that entry
+of the IDT is used to indicate the interrupt service routine (ISR) for that
+interrupt, which is just a piece of code that the CPU jumps to when that
+exception occurs. This exceptions are defined in [`src/kernel/idt_asm.asm`](https://github.com/fs-os/fs-os/blob/31fabf5ca3d606b1a149077d29a4c4cd5e0f1fcb/src/kernel/idt_asm.asm#L28-L29)
 (See [`handle_exception()`](https://github.com/fs-os/fs-os/blob/41d1d00d58b0e59ee2a6c8270fe08325e3c3f085/src/kernel/exceptions.c#L29-L30))
 and are specified to the IDT in [`src/kernel/idt.c`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L85-L106).
 
 Inside that same file you can also see a function called [`pic_remap`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L38-L40).
-PIC stands for [Programmable Interrupt Controller](https://wiki.osdev.org/PIC). We
-use the PIC to remap hardware interrupts because by default, they overlap with CPU
-exceptions (IRQs start at interrupt `0x08`, which is the `double fault` CPU
-exception). We will remap the first 8 IRQs from `0x08..0x0F` to `0x20..0x28`, and the
-other 8 IRQs (from the 2nd PIC) from `0x70..0x77` to `0x40..0x47`. We do this by
-writing to specific [IO ports](https://wiki.osdev.org/Port_IO) using [`io_outb`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/io.asm#L43-L59).
+PIC stands for [Programmable Interrupt Controller](https://wiki.osdev.org/PIC).
+We use the PIC to remap hardware interrupts because by default, they overlap
+with CPU exceptions (IRQs start at interrupt `0x08`, which is the `double
+fault` CPU exception). We will remap the first 8 IRQs from `0x08..0x0F` to
+`0x20..0x28`, and the other 8 IRQs (from the 2nd PIC) from `0x70..0x77` to
+`0x40..0x47`. We do this by writing to specific [IO ports](https://wiki.osdev.org/Port_IO)
+using [`io_outb`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/io.asm#L43-L59).
 
-Now that we have remapped those IRQs, we can add some ISRs for things like the [PIT](#pit)
-([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the [keyboard](#keyboard).
-For this we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113)
-just like we did for the CPU exceptions, but with the new positions we just remapped
-(PIT: 32, Keyboard: 33, etc.). We also add a [generic ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt_asm.asm#L62-L77)
+Now that we have remapped those IRQs, we can add some ISRs for things like the
+[PIT](#pit) ([Programmable Interval Timer](https://wiki.osdev.org/PIT)) or the
+[keyboard](#keyboard). For this we need to [add the ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L113)
+just like we did for the CPU exceptions, but with the new positions we just
+remapped (PIT: 32, Keyboard: 33, etc.). We also add a [generic ISR](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt_asm.asm#L62-L77)
 for the [unused IRQs](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L116-L120).
-We need a different ISR for the master and the slave, since the way of re-enabling
-the interrupts (which is the only thing this ISRs do) is different on the master and
-on the slave.
+We need a different ISR for the master and the slave, since the way of
+re-enabling the interrupts (which is the only thing this ISRs do) is different
+on the master and on the slave.
 
-Once we have the IDT filled and the IRQs remapped, we can **load** the IDT using the
-`lidt` assembly instruction. Just like with [`lgdt`](#gdt), we can't use the IDT
-address directly, we need an IDT descriptor which is declared and [filled](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L81-L83)
-on top of that same `idt_init` function. Just like the GDT, it needs the size of the
-IDT minus 1 (limit) and the IDT address itself (base). Once we have this struct
-filled, we can call the `idt_load` assembly function, which is defined in
-[`src/kernel/idt_asm.asm`](https://github.com/fs-os/fs-os/blob/05fdbcb26a7e09339a3904a73f80041a83af0224/src/kernel/idt_asm.asm#L7-L16).
-In this function we just dereference the argument and the pointer, and use `lidt`.
-Keep in mind that:
+Once we have the IDT filled and the IRQs remapped, we can **load** the IDT
+using the `lidt` assembly instruction. Just like with [`lgdt`](#gdt), we can't
+use the IDT address directly, we need an IDT descriptor which is declared and
+[filled](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/idt.c#L81-L83)
+on top of that same `idt_init` function. Just like the GDT, it needs the size
+of the IDT minus 1 (limit) and the IDT address itself (base). Once we have this
+struct filled, we can call the `idt_load` assembly function, which is defined
+in [`src/kernel/idt_asm.asm`](https://github.com/fs-os/fs-os/blob/05fdbcb26a7e09339a3904a73f80041a83af0224/src/kernel/idt_asm.asm#L7-L16).
+In this function we just dereference the argument and the pointer, and use
+`lidt`. Keep in mind that:
 ```assembly
 ; void func(int a, char* b)
 func:
@@ -206,7 +211,8 @@ func:
 ```
 
 After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/blob/a1ff95f72539fc3cb9d5b9225ebd3ffa6dc14390/src/kernel/idt.c#L125-L126)
-assembly instruction to enable the hardware interrupts (For example for the [PIT](#pit)).
+assembly instruction to enable the hardware interrupts (For example for the
+[PIT](#pit)).
 
 ### Paging
 Now that we loaded the IDT, we can detect and use interrupts. The next thing
@@ -218,49 +224,51 @@ Paging is a system that allows us to use logical memory by using the [MMU](https
 - [**Physical memory**](https://wiki.osdev.org/Memory_Management#Physical_Address_Space):
   Uses the real locations of items in RAM. We would use physical addresses if we
   didn't enable paging.
-- [**Logical memory**](https://en.wikipedia.org/wiki/Logical_address): Address space
-  at which an item appears to reside from the perspective of a process. Sometimes
-  called virtual memory (although it refers to pages that are swapped to disk).
+- [**Logical memory**](https://en.wikipedia.org/wiki/Logical_address): Address
+  space at which an item appears to reside from the perspective of a process.
+  Sometimes called virtual memory (although it refers to pages that are swapped
+  to disk).
 
-With logical memory, we can **map** specific addresses (actually blocks of memory
-called **pages**) to physical addresses (which need to be aligned, and are called
-**page frames**). The MMU is responsible for using those tables (once we enable
-paging), and translating those addresses. When we load our filled page directory (see
-bellow), we will load it to the TLB (Translation lookaside buffer), which is what the
-MMU uses to know what logical addresses correspond to real physical addresses.
+With logical memory, we can **map** specific addresses (actually blocks of
+memory called **pages**) to physical addresses (which need to be aligned, and
+are called **page frames**). The MMU is responsible for using those tables
+(once we enable paging), and translating those addresses. When we load our
+filled page directory (see bellow), we will load it to the TLB (Translation
+lookaside buffer), which is what the MMU uses to know what logical addresses
+correspond to real physical addresses.
 
 For example, we could map 2 blocks like this:
 ```c
-/* Both logical (1) and physical (2) addresses are page-aligned (4096). When mapping
- * and loading our tables, we will write to the TLB */
+/* Both logical (1) and physical (2) addresses are page-aligned (4096). When
+ * mapping and loading our tables, we will write to the TLB */
 map_block(0x2000, 0xCFF000);
 
 /* Tell the MMU to use the mapped address */
 enable_paging();
 
-/* We are writing to logical memory 0x2000, but in the physical memory we are writing
- * to 0xCFF000 */
+/* We are writing to logical memory 0x2000, but in the physical memory we are
+ * writing to 0xCFF000 */
 uint32_t* ptr = 0x2000;
 *ptr = 1337;
 
-/* We map pages of 4096 bytes, see bellow. "ptr" now points to 0x2008 logical but
- * 0xCFF008 physical */
+/* We map pages of 4096 bytes, see bellow. "ptr" now points to 0x2008 logical
+ * but 0xCFF008 physical */
 ptr += 2;
 *ptr = 1234;
 ```
-Okay, so how do we actually map the logical addresses to physical ones? First of all
-we are not mapping addresses specifically, we are mapping logical **pages** to
-physical **page frames**. **Pages** are just blocks of logical memory of 4KiB (what
-we use) or 4MiB (can be set with a specific bit in the page directory entry). We can
-group the physical memory in **page frames**, usually the same size as logical pages.
-What we want to do is map a **logical 4KiB page** to a **physical 4KiB-aligned memory
-location** (page frame).
+Okay, so how do we actually map the logical addresses to physical ones? First
+of all we are not mapping addresses specifically, we are mapping logical
+**pages** to physical **page frames**. **Pages** are just blocks of logical
+memory of 4KiB (what we use) or 4MiB (can be set with a specific bit in the
+page directory entry). We can group the physical memory in **page frames**,
+usually the same size as logical pages. What we want to do is map a **logical
+4KiB page** to a **physical 4KiB-aligned memory location** (page frame).
 
-We map them using **page tables** and a **page directory**. The page directory is a
-1024 entry array of `uint32_t`, and each entry of the page directory contains the
-address of a page table and some flags. The page table is a 1024 entry array of
-`uint32_t` as well, but instead the entries contain the address of a physical page
-frame and some flags. This is the rough structure:
+We map them using **page tables** and a **page directory**. The page directory
+is a 1024 entry array of `uint32_t`, and each entry of the page directory
+contains the address of a page table and some flags. The page table is a 1024
+entry array of `uint32_t` as well, but instead the entries contain the address
+of a physical page frame and some flags. This is the rough structure:
 ```texinfo
 (Page directory)
 +-----------+-----------+-----------+-----
@@ -292,8 +300,8 @@ frame and some flags. This is the rough structure:
 ----+-----------+-----------+-----
 ```
 
-Visual C example (not accurate since the page directory does not contain page tables,
-but their **address**):
+Visual C example (not accurate since the page directory does not contain page
+tables, but their **address**):
 ```c
 #define PD_SIZE 1024
 #define PT_SIZE 1024
@@ -312,29 +320,30 @@ page_dir[PD_SIZE][PT_SIZE] = {
 };
 ```
 
-After enabling paging in that example, writing to address `0x0001000` would write to
-physical memory `0xC000000`. We are mapping `0x0001000` because its the first page
-frame in the page directory (first page of the first page table), and they are 4 KiB
-in size. Writing to address `0x0002000` would write to physical memory `0x0002000`
-because we mapped it to its same location. This is called **identity mapping**, or
-1:1 mapping (mapping a logical address to its physical address).
+After enabling paging in that example, writing to address `0x0001000` would
+write to physical memory `0xC000000`. We are mapping `0x0001000` because its
+the first page frame in the page directory (first page of the first page
+table), and they are 4 KiB in size. Writing to address `0x0002000` would write
+to physical memory `0x0002000` because we mapped it to its same location. This
+is called **identity mapping**, or 1:1 mapping (mapping a logical address to
+its physical address).
 
 Now that we know how paging works, lets see it in our kernel. As we said,
 `kernel_main` calls [`paging_init`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L57-L59).
 The first thing this function does is [initialize the empty page directory](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L60-L69).
 The page directory is [defined](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L55)
-in that same file. Because we need more than 1 page table for the whole memory (1024
-entries * 4096 bytes per page = 4MiB mapped per page table), we [declare](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L54)
-an array of 1024 page tables. Keep in mind that this 2d array **will not** be the
-final page directory, but will be used to grab the address of each page table inside
-it (for the final PD).
+in that same file. Because we need more than 1 page table for the whole memory
+(1024 entries * 4096 bytes per page = 4MiB mapped per page table), we [declare](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L54)
+an array of 1024 page tables. Keep in mind that this 2d array **will not** be
+the final page directory, but will be used to grab the address of each page
+table inside it (for the final PD).
 
 <!-- This might change in the future -->
 We now do a [1:1 mapping](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L71-L84)
 of the whole 4GiB memory, iterating [each page table](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L72)
 and [each table entry](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L73).
-For each entry of the current page table, we map the same physical page frame as the
-logical address. To [get this address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L74-L78),
+For each entry of the current page table, we map the same physical page frame
+as the logical address. To [get this address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L74-L78),
 we get the final page index that the TLB will use:
 ```c
 /*
@@ -349,38 +358,40 @@ uint32_t final_page_number = current_table_idx * table_size + current_page_idx;
 uint32_t final_logical_address = final_page_number * page_size;
 ```
 
-This is the logical address we are mapping, and we use that same logical address as
-physical address (identity mapping). We also add the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L41)
+This is the logical address we are mapping, and we use that same logical address
+as physical address (identity mapping). We also add the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L41)
 and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L42)
 PT flags.
 
 > **Note**  
-> Because the TLB only cares about 4KiB page frame addresses, it doesn't care about
-> bits `11..0`, which are used for flags.
+> Because the TLB only cares about 4KiB page frame addresses, it doesn't care
+> about bits `11..0`, which are used for flags.
 
-When we are done filling the current table, we have just mapped 4 MiB of memory. We
-[write the address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L82-L83)
+When we are done filling the current table, we have just mapped 4 MiB of
+memory. We [write the address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L82-L83)
 of the page table to the current page directory entry, with the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L27)
 and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L28)
 PD flags (Note that *PD* and *PT* flags are not the same, see [enums](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L26-L52)).
 
 Now we have mapped the full 4 GiB of ram (1024 directory entries * 1024 table
-entries * 4096 page size) using identity paging (each logical address is mapped to
-that same physical address) with the "present" and "write" flags. Before loading the
-page directory and enabling paging, we need to remove write permission for the
-read-only pages like the ones containing the `.rodata` section. The `.rodata` section
-contains all the string literals, which should be read-only. To get the page numbers
-that the `.rodata` section is using, we need the addresses of the start and end of
-this section. For that, we have put some symbols in our [linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script),
+entries * 4096 page size) using identity paging (each logical address is mapped
+to that same physical address) with the "present" and "write" flags. Before
+loading the page directory and enabling paging, we need to remove write
+permission for the read-only pages like the ones containing the `.rodata`
+section. The `.rodata` section contains all the string literals, which should
+be read-only. To get the page numbers that the `.rodata` section is using, we
+need the addresses of the start and end of this section. For that, we have put
+some symbols in our [linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script),
 which we [declared as `extern`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L16-L24)
 in this same source file. These symbols **will not** contain the address of the
-sections, but will instead "**be placed**" in those locations, so we can get their
-address by simply doing `&symbol`. Once we get the address, we [shift it 12 bits](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L86-L87)
-(same as dividing by 4096, the page size) to get the global page index (page number:
-PD entry 2, PT entry 4 -> 2052).
+sections, but will instead "**be placed**" in those locations, so we can get
+their address by simply doing `&symbol`. Once we get the address, we [shift it
+12 bits](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L86-L87)
+(same as dividing by 4096, the page size) to get the global page index (page
+number: PD entry 2, PT entry 4 -> 2052).
 
-We also get the global page index of the end symbol, but subtract one because the end
-symbol of a section is the same as the start symbol of the next one:
+We also get the global page index of the end symbol, but subtract one because
+the end symbol of a section is the same as the start symbol of the next one:
 ```texinfo
              |--- section_a_end
              |--- section_b_start
@@ -400,10 +411,12 @@ symbol of a section is the same as the start symbol of the next one:
 ```
 
 Once we have the global indexes of the start and end pages, we can [iterate](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L93-L96)
-from start to end, removing all the "write" bits from the flags of those entries.
+from start to end, removing all the "write" bits from the flags of those
+entries.
 
-Now that we have our page directory loaded with all the addresses of the page tables,
-we can load it and enable paging. We do this using the [`load_page_dir`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L6-L7)
+Now that we have our page directory loaded with all the addresses of the page
+tables, we can load it and enable paging. We do this using the
+[`load_page_dir`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L6-L7)
 and [`enable_paging`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L18-L19)
 assembly functions, defined in `src/kernel/paging_asm.asm`.
 
@@ -411,44 +424,45 @@ assembly functions, defined in `src/kernel/paging_asm.asm`.
 `[esp + 8]` after `push ebp`) to the [`cr3` register](https://en.wikipedia.org/wiki/Control_register#CR3).
 `enable_paging` sets the following bits to '1' in the [`cr0` register](https://en.wikipedia.org/wiki/Control_register#CR0):
 - `31`: Enable paging
-- `16`: Write protect. When set, the CPU can't write to read-only pages when privilege
-  level is 0.
-- `01`: Protected mode. We are in protected mode, but we still set it just to note that
-  it is necessary for paging.
+- `16`: Write protect. When set, the CPU can't write to read-only pages when
+  privilege level is 0.
+- `01`: Protected mode. We are in protected mode, but we still set it just to
+  note that it is necessary for paging.
 
-With the page directory loaded and paging enabled, we can now use logical memory just
-like we would do normally, and the MMU will translate it.
+With the page directory loaded and paging enabled, we can now use logical
+memory just like we would do normally, and the MMU will translate it.
 
 ### Heap
-Once we load the IDT and we have paging enabled, `kernel_main` calls [`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10),
-which initializes the memory region used for allocating memory. The allocation system
-is pretty simple: We have a memory area ([50MiB](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L8))
+Once we load the IDT and we have paging enabled, `kernel_main` calls
+[`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10),
+which initializes the memory region used for allocating memory. The allocation
+system is pretty simple: We have a memory area ([50MiB](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L8))
 that is meant for runtime allocation. This memory area ([heap](https://en.wikipedia.org/wiki/Memory_management#HEAP))
-is divided into **blocks** of memory that each program requests. To separate these
-blocks, we use a [8 byte aligned](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L25-L28)
-**header** struct that stores some information about the current block and the next
-one.
+is divided into **blocks** of memory that each program requests. To separate
+these blocks, we use a [8 byte aligned](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L25-L28)
+**header** struct that stores some information about the current block and the
+next one.
 
 > **Note**  
 > When we talk about headers we are talking about the [`Block`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L10-L16)
 > struct.
 
 The structure of the header is the following:
-- `header.ptr`: The address of the actual block of memory we can use. Should be the
-  address of the header plus the size of the header.
+- `header.ptr`: The address of the actual block of memory we can use. Should be
+  the address of the header plus the size of the header.
 - `header.next`: The address of the next header. Null if it's the last block.
 - `header.sz`: Size of the actual block of memory we can use. Keep in mind that
-  because the headers are 8byte-aligned, if a program requests 100 bytes of data, 104
-  will be allocated.
-- `header.free`: Byte storing if the block is being used or if it can be used for
-  allocation. Should be replaced by a "flags" byte if we need to check anything else
-  from each bit.
+  because the headers are 8byte-aligned, if a program requests 100 bytes of
+  data, 104 will be allocated.
+- `header.free`: Byte storing if the block is being used or if it can be used
+  for allocation. Should be replaced by a "flags" byte if we need to check
+  anything else from each bit.
 
-All this `heap_init` function does, is create a block header at the start of our heap
-([10MiB mark](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L7))
-with a pointer to the block (Header address + size of header), a null pointer as
-`next` member because it's the last block, a block size of all the remaining heap
-after the header (Size of heap - size of header) and marked as free.
+All this `heap_init` function does, is create a block header at the start of
+our heap ([10MiB mark](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L7))
+with a pointer to the block (Header address + size of header), a null pointer
+as `next` member because it's the last block, a block size of all the remaining
+heap after the header (Size of heap - size of header) and marked as free.
 
 Once we want to allocate memory at runtime, we can simply call [`heap_alloc`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L23-L24)
 (libk's [`malloc`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdlib.c#L124-L126)
@@ -457,60 +471,64 @@ is just a wrapper for `heap_alloc`). What this function does is:
 2. Traverse the block list from the [current block cursor](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L7)
    (which is just a pointer to the last used header) until we find a valid block
    (free block with enough space).
-3. Once we found a valid block, we will need to create a new block header since we
-   are "splitting" the free block. The new block address will be the current block
-   pointer + the 8byte-aligned size we want to allocate.
+3. Once we found a valid block, we will need to create a new block header since
+   we are "splitting" the free block. The new block address will be the current
+   block pointer + the 8byte-aligned size we want to allocate.
 4. In that address, write the new block header:
-    - The **block pointer** will be the header address + the size of the header.
+    - The **block pointer** will be the header address + the size of the
+      header.
     - The **next** address of the new header will be the old header's **next**
       member.
     - The **size** of the new block will be the old free size minus the size we
       allocated minus the size of the header we are creating.
-    - The **free** byte will be 1, since we are just "shrinking" the old free block.
-5. After writing the new header, we update the block cursor so it points to the new
-   free header we just created.
+    - The **free** byte will be 1, since we are just "shrinking" the old free
+      block.
+5. After writing the new header, we update the block cursor so it points to the
+   new free header we just created.
 6. We update the old header:
-    - The **next** address of the old header will be the address of the new header we
-      just created.
-    - The **size** of the block will be the 8byte-aligned size we just allocated.
+    - The **next** address of the old header will be the address of the new
+      header we just created.
+    - The **size** of the block will be the 8byte-aligned size we just
+      allocated.
     - The **free** byte is set to 0, since the block is now being used.
 7. We return a pointer to the block (not the header).
 
-If the block is not valid, go to the next one by replacing the current header pointer
-to the `next` member of the current header. Once we reach the end of the block list,
-go back to the beginning until we reach the block cursor again (looped the whole
-list). If we could not find a valid block after checking all of them, panic.
+If the block is not valid, go to the next one by replacing the current header
+pointer to the `next` member of the current header. Once we reach the end of
+the block list, go back to the beginning until we reach the block cursor again
+(looped the whole list). If we could not find a valid block after checking all
+of them, panic.
 
 Once the program is done using the memory block it just allocated, it needs to
 **free** that block by calling the [`heap_free`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L71-L72)
 function (libk's [`free`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdlib.c#L142-L143)
 is just a wrapper for `heap_free`). All this function does is:
-1. Get the header pointer by subtracting the size of the header to the address of the
-   block we want to free.
-2. If the next block is free, merge it with the next one (so we don't end up with 2
-   small free blocks instead of 1 big one) by:
-    - Adding the size of the next block plus the size of the header to the current
-      header's size.
-    - Replacing the current `next` pointer with the next header's `next` pointer
-      (basically make the current header point to 2 ahead).
+1. Get the header pointer by subtracting the size of the header to the address
+   of the block we want to free.
+2. If the next block is free, merge it with the next one (so we don't end up
+   with 2 small free blocks instead of 1 big one) by:
+    - Adding the size of the next block plus the size of the header to the
+      current header's size.
+    - Replacing the current `next` pointer with the next header's `next`
+      pointer (basically make the current header point to 2 ahead).
 3. Mark the current block as free.
-4. If the current block we just freed is bigger than the one that the block cursor is
-   pointing to, make the block cursor point to this header instead.
+4. If the current block we just freed is bigger than the one that the block
+   cursor is pointing to, make the block cursor point to this header instead.
 
-Inside `src/kernel/heap.c`, you can also find some functions to print all the header
-information in case something unexpected happens and we need to debug.
+Inside `src/kernel/heap.c`, you can also find some functions to print all the
+header information in case something unexpected happens and we need to debug.
 
 ### VGA
 After initializing the heap so we can use dynamic allocation at runtime, we
 initialize the VGA console by calling the [`term_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L13-L14)
-function. **The VGA console is currently unused** (only used to print an error if the
-framebuffer is not supported) because we instead use our own [framebuffer](#framebuffer)
+function. **The VGA console is currently unused** (only used to print an error
+if the framebuffer is not supported) because we instead use our own [framebuffer](#framebuffer)
 console. This `term_init` function just initializes some [global VGA variables](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L8-L11)
-like `term_y` and `term_x`, used for the current character position; `term_col` which
-contains the foreground [VGA color](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L8-L25)
+like `term_y` and `term_x`, used for the current character position; `term_col`
+which contains the foreground [VGA color](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L8-L25)
 (in the [last 4 bits](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L37-L48))
-and the background color (in the first 4 bits); and `term_buff`, which is a pointer
-to the VGA console address ([`0xB8000`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L27)).
+and the background color (in the first 4 bits); and `term_buff`, which is a
+pointer to the VGA console address ([`0xB8000`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L27)).
 
 Each element of this VGA console is 16 bits, and contains the VGA color in 8 bit
 format, and the 8 bits of the character itself:
@@ -529,34 +547,36 @@ Where:
   - `F` are the bits of the foreground color.
   - `C` are the bits of the character we want in that position.
 
-This `term_init` function also fills the array with spaces using the [`vga_entry`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L50-L51)
+This `term_init` function also fills the array with spaces using the
+[`vga_entry`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L50-L51)
 inline function.
 
 After this we can use other functions line [`term_putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L58-L59)
 for printing chars to the screen. Because (unlike in the framebuffer console) we
 don't control how the character is displayed, we can't write newlines to the VGA
-array directly. We instead need to increase the Y position and set the X position to
-0 (and in case we are out of bounds, [shift/scroll the console rows](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L45-L46)).
+array directly. We instead need to increase the Y position and set the X
+position to 0 (and in case we are out of bounds, [shift/scroll the console rows](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L45-L46)).
 
 Before adding the framebuffer console, libk's [`putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdio.c#L270-L271)
 was a wrapper for `term_putchar`.
 
 ### Framebuffer
-The `kernel_main` function only uses the VGA console for printing a message once it
-starts, and for printing an error message if the framebuffer is not supported (the
-[type is not RGB](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/kernel.c#L157-L160)).
-The framebuffer type is checked from the multiboot info returned by the bootloader,
-for more info, see [multiboot](#multiboot-header).
+The `kernel_main` function only uses the VGA console for printing a message
+once it starts, and for printing an error message if the framebuffer is not
+supported (the [type is not RGB](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/kernel.c#L157-L160)).
+The framebuffer type is checked from the multiboot info returned by the
+bootloader, for more info, see [multiboot](#multiboot-header).
 
 Once we know the framebuffer type is right, we call [`fb_init`](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L11-L12)
-with the framebuffer info from the multiboot struct. This function just initializes
-the global static [framebuffer variables](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L4-L9)
-and it will clear the framebuffer to black. The framebuffer is just an array of 32
-bit entries (this value depends on `mb_info->framebuffer_bpp` (Bits per pixel) but in
-our case should be 32). This array contains an entry for each pixel on the screen,
-and the width and height is also returned by the bootloader. The multiboot info also
-contains the `framebuffer_pitch`, which is just the width of the framebuffer in
-**bytes** (Should be `(width * bpp / 8)`). Example of an entry of the framebuffer:
+with the framebuffer info from the multiboot struct. This function just
+initializes the global static [framebuffer variables](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L4-L9)
+and it will clear the framebuffer to black. The framebuffer is just an array of
+32 bit entries (this value depends on `mb_info->framebuffer_bpp` (Bits per
+pixel) but in our case should be 32). This array contains an entry for each
+pixel on the screen, and the width and height is also returned by the
+bootloader. The multiboot info also contains the `framebuffer_pitch`, which is
+just the width of the framebuffer in **bytes** (Should be `(width * bpp / 8)`).
+Example of an entry of the framebuffer:
 ```
 +------------+------------+------------+------------+-----
 | 0x00FF0000 | 0x00FFFF00 | 0x00800080 | 0x000000FF | ...
@@ -581,9 +601,10 @@ that instead of using a `uint32_t` color as parameter (like `0xFF0000` for red),
 uses 3 RGB parameters for each color.
 
 ### Framebuffer console
-Once we initialize the framebuffer, we can use those functions to draw pixels on the
-screen. We can use this to draw our own characters and make our own console. All the
-related functions can be found in [`src/kernel/framebuffer_console.c`](https://github.com/fs-os/fs-os/blob/main/src/kernel/framebuffer_console.c).
+Once we initialize the framebuffer, we can use those functions to draw pixels
+on the screen. We can use this to draw our own characters and make our own
+console. All the related functions can be found in
+[`src/kernel/framebuffer_console.c`](https://github.com/fs-os/fs-os/blob/main/src/kernel/framebuffer_console.c).
 
 `kernel_main` calls [`fbc_init`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L64-L67)
 with the following parameters:
@@ -593,37 +614,53 @@ with the following parameters:
 - `w`: Width of the console on the screen in pixel.
 - `font`: A pointer to a font struct of the font we are going to use. See bellow.
 
-The first thing this function will do is initialize the main framebuffer console context ([`fbc_ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L19-L33) struct). The first struct is declared in that same file as static ([`_first_ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L16-L27)) but is only used to initialize the [`ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L28) pointer. This pointer to the current fbc context is meant to replace the old static global vars (see [old globals](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L11-L29)), making it possible for apps to switch context (for example the [curses lib](https://github.com/fs-os/fs-os/blob/main/src/libc/curses.c)).
+The first thing this function will do is initialize the main framebuffer
+console context ([`fbc_ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L19-L33)
+struct). The first struct is declared in that same file as static
+([`_first_ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L16-L27))
+but is only used to initialize the
+[`ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L28)
+pointer. This pointer to the current fbc context is meant to replace the old
+static global vars (see [old globals](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/framebuffer_console.c#L11-L29)),
+making it possible for apps to switch context (for example the [curses lib](https://github.com/fs-os/fs-os/blob/main/src/libc/curses.c)).
 
 It gets the [size of the console](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L73-L75)
 in chars, and stores them in [`ctx->ch_h` and `ctx->ch_w`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L25-L26).
-The number of chars of the console will be the size of the console in pixels divided
-by the width or height of the font. It also saves the font pointer in that struct so it can be used by other functions (usually other framebuffer console functions, like [`fbc_putchar`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L310)).
+The number of chars of the console will be the size of the console in pixels
+divided by the width or height of the font. It also saves the font pointer in
+that struct so it can be used by other functions (usually other framebuffer
+console functions, like [`fbc_putchar`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L310)).
 
 This struct also contains [`cur_y` and `cur_x`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L31-L32),
-which are used by the functions to know where to put the next char. You can think of it as a "current cursor/console location". We also store a
-[`color_pair`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/color.h#L7-L10),
-which contains a foreground and background, in this case used to know the current
-colors for printing. The colors are just 32 bit unsigned integers, and the struct is
-defined in [`src/kernel/include/kernel/color.h`](https://github.com/fs-os/fs-os/blob/main/src/kernel/include/kernel/color.h).
+which are used by the functions to know where to put the next char. You can
+think of it as a "current cursor/console location". We also store a [`color_pair`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/color.h#L7-L10),
+which contains a foreground and background, in this case used to know the
+current colors for printing. The colors are just 32 bit unsigned integers, and
+the struct is defined in [`src/kernel/include/kernel/color.h`](https://github.com/fs-os/fs-os/blob/main/src/kernel/include/kernel/color.h).
 This file also contains the `#define`'s for the [color palette](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/kernel/color.h#L22),
 which should be used for consistency across functions when printing text.
 
-This file also has a static boolean variable used to know if we should shift the console text on the next printed char. This is needed so we don't shift the console when printing a line like `"test\n"`, leaving an empty line at the bottom. If we print that, we should shift on the next char and then continue printing. Not using this method also created a slight black blinking effect when scrolling, because it was instantly clearing and shifting the line it just printed. See `fbc_putchar` explanation bellow for more info.
+This file also has a static boolean variable used to know if we should shift
+the console text on the next printed char. This is needed so we don't shift the
+console when printing a line like `"test\n"`, leaving an empty line at the
+bottom. If we print that, we should shift on the next char and then continue
+printing. Not using this method also created a slight black blinking effect
+when scrolling, because it was instantly clearing and shifting the line it just
+printed. See `fbc_putchar` explanation bellow for more info.
 
 Finally, the `fbc_init` function allocates the needed **entries** (one for each
 console char) using [`malloc`](#heap). The [`fbc_entry`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L12-L17)
-struct is defined in `src/kernel/include/kernel/framebuffer_console.h` and it contains
-the 8 bit character of the console, the foreground color of that character and the
-foreground color. `fbc_init` initializes the entry array we just allocated by 
-calling [`fbc_clear`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L103-L105)
+struct is defined in `src/kernel/include/kernel/framebuffer_console.h` and it
+contains the 8 bit character of the console, the foreground color of that
+character and the foreground color. `fbc_init` initializes the entry array we
+just allocated by calling [`fbc_clear`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L103-L105)
 and displays the changes on the screen by calling [`fbc_refresh`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L349-L353).
-The `fbc_refresh` function updates each character on the screen, so it should not be
-used for every change we make to the console array. Instead, we update the needed
-pixels when we draw each char.
+The `fbc_refresh` function updates each character on the screen, so it should
+not be used for every change we make to the console array. Instead, we update
+the needed pixels when we draw each char.
 
-For drawing the actual font characters on the screen we can use the inline function
-[`fbc_refresh_entry`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L36-L38)
+For drawing the actual font characters on the screen we can use the inline
+function [`fbc_refresh_entry`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L36-L38)
 This function does the following:
 1. Get the specific `fbc_entry` of the array from the y and x parameters.
 2. Iterate the font height and width (see bellow).
@@ -640,9 +677,9 @@ This function does the following:
    defined in `src/kernel/include/kernel/font.h` (see bellow).
 
 The [font struct](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/font.h#L7-L12)
-is defined in `src/kernel/include/kernel/font.h` and it contains the width and height of the chars in px,
-the name of the font, and a pointer to the font character array.
-The fonts have the following format:
+is defined in `src/kernel/include/kernel/font.h` and it contains the width and
+height of the chars in px, the name of the font, and a pointer to the font
+character array. The fonts have the following format:
 ```c
 font_arr[256][] = {
     /* ... */
@@ -672,11 +709,11 @@ for the bytes of the font rows. You can see an example on the [main font file](h
 
 > **Note**  
 > The main font is currently [cozette](https://github.com/slavfox/Cozette) and
-> [bdf2c](https://github.com/pixelmatix/bdf2c) was used to convert it. Huge credits to
-> both of those repos.
+> [bdf2c](https://github.com/pixelmatix/bdf2c) was used to convert it. Huge
+> credits to both of those repos.
 
-The `get_font_bit` function accesses the char index of the font array, the row index
-of the font (*y*) and the **bit** for the current column (*x*).
+The `get_font_bit` function accesses the char index of the font array, the row
+index of the font (*y*) and the **bit** for the current column (*x*).
 
 In that same file there are also other useful functions for writing text like
 [`fbc_write`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L128-L130),
@@ -684,26 +721,28 @@ In that same file there are also other useful functions for writing text like
 or [`fbc_putchar`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L135-L137).
 Currently libk's [`putchar`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/libk/stdio.c#L359-L360)
 is just a wrapper for `fbc_putchar`.  This function does the following:
-1. Check if the char is `'\n'`, since we don't treat it as a normal char. If it is a
-   newline:
-    - Write the newline char to the `ctx->fbc` array, because although we don't print
-      it, it's useful to know where the line ends.
-    - If the terminal isn't full, jump to the next line, if it is full, **store**
-      that we want to shift the rows and stay on the last line (see bellow).
+1. Check if the char is `'\n'`, since we don't treat it as a normal char. If it
+   is a newline:
+    - Write the newline char to the `ctx->fbc` array, because although we don't
+      print it, it's useful to know where the line ends.
+    - If the terminal isn't full, jump to the next line, if it is full,
+      **store** that we want to shift the rows and stay on the last line (see
+      bellow).
     - Reset the *x* position.
 2. Check if the char is `'\t'`, since we want to print [~](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L174-L175)
    [4](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L10)
    spaces instead (Calling `fbc_putchar` recursively).
-3. If it's a normal char, append it to `ctx->fbc` at the current *y* and *x* positions
-   (`ctx->cur_y` and `ctx->cur_x`).
+3. If it's a normal char, append it to `ctx->fbc` at the current *y* and *x*
+   positions (`ctx->cur_y` and `ctx->cur_x`).
 4. Refresh on the screen **only** the current char that we just printed.
-5. Increase the *x* position and check if we reached the end of the line (jump to the
-   next one).
+5. Increase the *x* position and check if we reached the end of the line (jump
+   to the next one).
 
-When we encounter a newline, or if the line we are printing is too long, we want to
-jump to the next line and set the position to 0. If we did this immediately (for
-example when we encountered a newline), it would print the current line and instantly
-shift the array, leaving the last line empty. Instead, we use the [`should_shift`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L30-L32)
+When we encounter a newline, or if the line we are printing is too long, we
+want to jump to the next line and set the position to 0. If we did this
+immediately (for example when we encountered a newline), it would print the
+current line and instantly shift the array, leaving the last line empty.
+Instead, we use the [`should_shift`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L30-L32)
 global variable to store that we want to shift the console [the next time](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L247-L254)
 we print a char.
 
@@ -720,10 +759,12 @@ or [Programmable Interval Timer](https://wiki.osdev.org/Programmable_Interval_Ti
 The way the PIT works is pretty simple (at least for our use). The PIT has an
 oscillator that runs at [~1193182](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L7-L8)
 hz per second, and we can configure it to emit a [hardware interrupt](#idt) (IRQ)
-each *N* hz. If we wanted it to send us an interrupt every 500 ms, because we know
-that the PIT oscillates 1193182 times in a sec, we can [divide it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11)
-by 2 so we get one every 500 ms. Basically, it would be "If 1 sec is 1193182 hz, and
-500 ms is half a sec, we want an interrupt every 1193182 / 2 hz".
+each *N* hz. If we wanted it to send us an interrupt every 500 ms, because we
+know that the PIT oscillates 1193182 times in a sec, we can [divide it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11)
+by 2 so we get one every 500 ms. Basically, it would be "If 1 sec is 1193182
+hz, and 500 ms is half a sec, we want an interrupt every 1193182 / 2 hz".
+
+<!-- TODO: Limit from here to 80 -->
 
 The PIT has 3 channels: 0, 1 and 2. We will be using channel 0 for stuff like sleep
 and time functions, and channel 2 for the [PC speaker](#pc-speaker). We can configure
