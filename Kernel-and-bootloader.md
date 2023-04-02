@@ -584,13 +584,13 @@ Example of an entry of the framebuffer:
 ^
 Framebuffer address
 
-The first 4 pixels of the screen would be red, yellow, purple and blue.
-First byte is unused (afaik). Next byte is red (0-255), next green (0-255) and next
+The first 4 pixels of the screen would be red, yellow, purple and blue. First
+byte is unused (afaik). Next byte is red (0-255), next green (0-255) and next
 blue (0-255).
 
-The array will have an entry for every pixel on the screen. Once we iterated the
-entries of the width of the screen (the number of bytes should be the pitch), we know
-we are on the next row of the screen (y1, x0).
+The array will have an entry for every pixel on the screen. Once we iterated
+the entries of the width of the screen (the number of bytes should be the
+pitch), we know we are on the next row of the screen (y1, x0).
 ```
 
 This file also has some functions for drawing [pixels](https://github.com/fs-os/fs-os/blob/f49e066b7e12577925ef0a56748567b387181a59/src/kernel/framebuffer.c#L27-L29)
@@ -758,60 +758,59 @@ Next thing `kernel_main` does is [set up the PIT](https://github.com/fs-os/fs-os
 or [Programmable Interval Timer](https://wiki.osdev.org/Programmable_Interval_Timer).
 The way the PIT works is pretty simple (at least for our use). The PIT has an
 oscillator that runs at [~1193182](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L7-L8)
-hz per second, and we can configure it to emit a [hardware interrupt](#idt) (IRQ)
-each *N* hz. If we wanted it to send us an interrupt every 500 ms, because we
-know that the PIT oscillates 1193182 times in a sec, we can [divide it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11)
+hz per second, and we can configure it to emit a [hardware interrupt](#idt)
+(IRQ) each *N* hz. If we wanted it to send us an interrupt every 500 ms, because
+we know that the PIT oscillates 1193182 times in a sec, we can [divide it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11)
 by 2 so we get one every 500 ms. Basically, it would be "If 1 sec is 1193182
 hz, and 500 ms is half a sec, we want an interrupt every 1193182 / 2 hz".
 
-<!-- TODO: Limit from here to 80 -->
-
-The PIT has 3 channels: 0, 1 and 2. We will be using channel 0 for stuff like sleep
-and time functions, and channel 2 for the [PC speaker](#pc-speaker). We can configure
-the channels by writing the channel and mode to the *command IO port* for the PIT
-([`0x43`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L17)):
+The PIT has 3 channels: 0, 1 and 2. We will be using channel 0 for stuff like
+sleep and time functions, and channel 2 for the [PC speaker](#pc-speaker). We
+can configure the channels by writing the channel and mode to the *command IO
+port* for the PIT ([`0x43`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L17)):
 - [**Bits 6..7**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L21-L24)
-  of the byte are the channel bits. They are used to select the channel we want to
-  configure.
+  of the byte are the channel bits. They are used to select the channel we want
+  to configure.
 - [**Bits 4..5**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L26-L29)
   of the byte are the access mode. It's used to select that byte we want to
-  read/write (we can write 8 bits at a time but the PIT works with 16 bits). We can
-  read/write the first 8 bits, the last 8 bits, or the 16 bits (will transfer lower 8
-  and then the high 8).
+  read/write (we can write 8 bits at a time but the PIT works with 16 bits). We
+  can read/write the first 8 bits, the last 8 bits, or the 16 bits (will
+  transfer lower 8 and then the high 8).
 - [**Bits 1..3**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L31-L38)
   of the byte are the [operating mode](https://wiki.osdev.org/Programmable_Interval_Timer#Operating_Modes)
-  flag. Here we can select the mode of the interrupt/interval. In our case, we will
-  be using the **rate** mode (`011`) most of the times.
+  flag. Here we can select the mode of the interrupt/interval. In our case, we
+  will be using the **rate** mode (`011`) most of the times.
 - [**Bit 0**](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L40-L41)
   of the byte determines if we are using **binary mode** (`0`) or **BCD mode** (`1`).
   We will be using binary mode.
 
-As you can see, there are `#define`'s for all of those flags, so we can *OR* them and
-have a more readable code instead of just a `0x36` that we don't understand.
+As you can see, there are `#define`'s for all of those flags, so we can *OR*
+them and have a more readable code instead of just a `0x36` that we don't
+understand.
 
 `kernel_main` calls [`pit_init`](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L7-L9)
-with 1000 as frequency. This 1000 is the amount of interrupts we want in a second
-(Each 1ms). The function [gets the real hz](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L10-L13)
+with 1000 as frequency. This 1000 is the amount of interrupts we want in a
+second (each 1 ms). The function [gets the real hz](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L10-L13)
 (defined in [`src/kernel/include/kernel/pit.h`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/pit.h#L10-L11))
 between interrupts for the PIT, [sets the mode](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L15-L17)
 using the command IO port, and [writes both halfs](https://github.com/fs-os/fs-os/blob/2dfd27803f6af76bcd3910b0f7cd205b6c300001/src/kernel/pit.c#L19-L21)
 of the 16 bit hz delay to the channel IO port.
 
-The main function of the PIT in our kernel is the `time.h` (sleep) functions (Also
-the [PC speaker](pc-speaker)). Because the PIT calls an interrupt every *N* hz (in
-our case every ms), we can increase a count every interrupt so we can keep track of
-how many ms have passed or how many we have left from a count. First we set the PIT
-ISR (Interrupt Service Routine) in the IDT (It's the first hardware exception). For
-more information see [IDT](#idt). We [set up](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/idt.c#L113)
+The main function of the PIT in our kernel is the `time.h` (sleep) functions
+(Also the [PC speaker](#pc-speaker)). Because the PIT calls an interrupt every
+*N* hz (in our case every ms), we can increase a count every interrupt so we
+can keep track of how many ms have passed or how many we have left from a
+count. First we set the PIT ISR (Interrupt Service Routine) in the IDT (It's
+the first hardware exception). For more information see [IDT](#idt). We [set up](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/idt.c#L113)
 the [PIT handler](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/idt_asm.asm#L53-L60),
-which is defined in `src/kernel/idt_asm.asm`. This assembly function will be called
-every 1 ms and it just calls [`pit_dec`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L43-L45).
+which is defined in `src/kernel/idt_asm.asm`. This assembly function will be
+called every 1 ms and it just calls [`pit_dec`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L43-L45).
 The `pit_dec` function simply decreases the [PIT tick count](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L39-L41)
 static variable if it's more than 0 and then [resumes interrupts](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L49-L51).
 
-Because we have a hardware interrupt every 1 ms that decreases a count, if we want
-to, for example, sleep 500 ms, we can write 500 to that count and wait until that
-count reaches 0. This is exactly how the [`time.h`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/libk/time.c)
+Because we have a hardware interrupt every 1 ms that decreases a count, if we
+want to, for example, sleep 500 ms, we can write 500 to that count and wait
+until that count reaches 0. This is exactly how the [`time.h`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/libk/time.c)
 functions work. We just set the tick count to the ms we want to wait with
 [`pit_set_ticks`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L54-L56)
 and wait until [`pit_get_ticks`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pit.c#L60-L62)
@@ -825,11 +824,11 @@ Instead of setting it manually, we can use the **bit 0** (`0000 0001`) of the sa
 port to tell the PC speaker to read from the channel 2 of the PIT.
 
 The way of [playing a frequency](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pcspkr.c#L10-L11)
-through the PC speaker is similar to the way we initialize the PIT itself. First we
-set the mode using the PIT's command port (We use channel 2, LO/HI access, rate mode
-and in binary mode). Then we set the frequency for the channel 2, and if both bits of
-the `0x61` IO port are not 1, we set them to 1. When we want to make the [PC speaker
-stop](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pcspkr.c#L32-L33),
+through the PC speaker is similar to the way we initialize the PIT itself.
+First we set the mode using the PIT's command port (We use channel 2, LO/HI
+access, rate mode and in binary mode). Then we set the frequency for the
+channel 2, and if both bits of the `0x61` IO port are not 1, we set them to 1.
+When we want to make the [PC speaker stop](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/pcspkr.c#L32-L33),
 we just set those 2 bits to 0.
 
 We can beep for a specific amount of time with a specific frequency using the
@@ -838,18 +837,18 @@ function. The function uses the [`Beep`](https://github.com/fs-os/fs-os/blob/e69
 struct for simplicity.
 
 ### RTC
-The [RTC](https://wiki.osdev.org/RTC), or Real Time Clock, is a chip that keeps the
-computer time up-to-date. We use this chip to get the computer's current time and
-date by reading and writing to specific IO ports. When we want to read some data (for
-example the current minute), we need to select the register that we want to read by
-[writing](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L41)
+The [RTC](https://wiki.osdev.org/RTC), or Real Time Clock, is a chip that keeps
+the computer time up-to-date. We use this chip to get the computer's current
+time and date by reading and writing to specific IO ports. When we want to read
+some data (for example the current minute), we need to select the register that
+we want to read by [writing](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L41)
 to a specific IO port ([`0x70`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L12))
 and then reading from the data IO port ([`0x71`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L13)).
-The RTC obviously needs to update often, so we want to make sure we are not reading
-some value when its being updated. We can check if the RTC is being updated by
-reading the last bit (7) of the [*A* register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L24).
-We do this the same way we would check any other register, first write that we want
-to read register *A*, and then [read it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L28-L33)
+The RTC obviously needs to update often, so we want to make sure we are not
+reading some value when its being updated. We can check if the RTC is being
+updated by reading the last bit (7) of the [*A* register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L24).
+We do this the same way we would check any other register, first write that we
+want to read register *A*, and then [read it](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L28-L33)
 from the data port.
 
 Once [we know](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L37-L39)
@@ -860,29 +859,30 @@ when we know the RTC is not updating.
 
 The [`rtc_get_data`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L45-L47)
 function returns the actual value of a specific register from [the enum](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L16-L26).
-On top of the `is_updating` check, we want to make sure we get the same values [twice
-in a row](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L50-L54)
-for consistency. When we know for sure we have the right values, we check the third
-bit (2) of the [*B* register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L25)
+On top of the `is_updating` check, we want to make sure we get the same values
+[twice in a row](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L50-L54)
+for consistency. When we know for sure we have the right values, we check the
+third bit (2) of the [*B* register](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/rtc.c#L25)
 to check if we should convert the data we got to binary.
 
 <!-- TODO: The "binary conversion" part is a bit confusing, but it was in the osdev wiki example -->
 
-With this `rtc_get_data` function we can check for each item of the current date and
-time. This file also has other functions for returning filled [`Time`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L5-L9)
+With this `rtc_get_data` function we can check for each item of the current
+date and time. This file also has other functions for returning filled [`Time`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L5-L9)
 and [`Date`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L11-L16)
 (and [`DateTime`](https://github.com/fs-os/fs-os/blob/e692728ed4b9f6d03c6f46cb334de2486ae35667/src/kernel/include/kernel/datetime.h#L18-L21))
 structs. These structs are defined in `src/kernel/include/kernel/datetime.h`.
 
 ### Keyboard
-As you saw in the [IDT](#idt) section, we mapped the keyboard handler to the second
-hardware interrupt of the first Programmable Interrupt Controller (Interrupt 33). We
-specifically map the [`irq_kb`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L64-L76)
+As you saw in the [IDT](#idt) section, we mapped the keyboard handler to the
+second hardware interrupt of the first Programmable Interrupt Controller
+(Interrupt 33). We specifically map the [`irq_kb`](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L64-L76)
 assembly function. This assembly function is just a wrapper for `kb_handler`.
 
 Note that this function also [clears the direction flag](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/idt_asm.asm#L70-L73)
 with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction. This
-is required by the [i386 System V ABI](https://www.sco.com/developers/devspecs/abi386-4.pdf) (This document contains really useful information):
+is required by the [i386 System V ABI](https://www.sco.com/developers/devspecs/abi386-4.pdf)
+(This document contains really useful information):
 
 > **i386 System V ABI - Registers and the Stack Frame (Page 38)**  
 > The flags register contains the system flags, such as the direction
@@ -895,18 +895,18 @@ The `irq_kb` assembly function calls the [`kb_handler`](https://github.com/fs-os
 function, located inside `src/kernel/keyboard.c`. This function first reads the
 [status IO port](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L16)
 (`0x64`), which contains some [flags](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L20-L32)
-that we will use to know if we should read a key press (or release). We check if the
-`KB_STATUS_BUFFER_OUT` flag (`0000 0001`) is set, and if it is, we [read the
-character](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L95)
+that we will use to know if we should read a key press (or release). We check
+if the `KB_STATUS_BUFFER_OUT` flag (`0000 0001`) is set, and if it is, we [read
+the character](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L95)
 from the [data IO port](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L15)
-(`0x60`). The highest bit of this byte, will be 1 if the key is being released, or 0
-if the key is being pressed. We store this value in a [variable](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L97-L98)
+(`0x60`). The highest bit of this byte, will be 1 if the key is being released,
+or 0 if the key is being pressed. We store this value in a [variable](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L97-L98)
 and we [clear](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L99)
 that bit from the old key variable. If the key is being pressed, set the
 `KB_FLAG_PRESSED` [flag](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L34-L37)
 in the [`key_flags` array](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L44-L47).
-Each byte of this array will contain flags in each bit, giving information about that
-index char. For example:
+Each byte of this array will contain flags in each bit, giving information
+about that index char. For example:
 ```c
 static uint8_t key_flags[128] = {
     /* ... */
@@ -918,19 +918,19 @@ static uint8_t key_flags[128] = {
 };
 ```
 
-In the last example, because the last bit of `key_flags['H']` is set to 1, we know
-the key is being held. When the key is released, we [set that bit to 0](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L102-L103).
+In the last example, because the last bit of `key_flags['H']` is set to 1, we
+know the key is being held. When the key is released, we [set that bit to 0](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L102-L103).
 
-After storing the key state, we check if the current key is special (like shift, caps
-lock, etc.) with the [`check_special`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L62-L63)
-static inline function. This function checks (for now) if the current key is shift or
-caps lock, and sets the specific variables to 1 if needed. It checks if the current
-key is special by comparing it with the special indexes on the `.special` array of
-the current layout (See bellow). The [`layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/include/kernel/keyboard.h#L49-L55)
-struct is defined in the keyboard header, located in
-`src/kernel/include/kernel/keyboard.h`. This layout struct contains a pointer to the
-default layout, the layout when holding shift, and an array containing the key codes
-of the special keys that don't have a char to display (Arrows, shift, caps, etc.).
+After storing the key state, we check if the current key is special (like
+shift, caps lock, etc.) with the [`check_special`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L62-L63)
+static inline function. This function checks (for now) if the current key is
+shift or caps lock, and sets the specific variables to 1 if needed. It checks
+if the current key is special by comparing it with the special indexes on the
+`.special` array of the current layout (See bellow). The [`layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/include/kernel/keyboard.h#L49-L55)
+struct is defined in the keyboard header, located in `src/kernel/include/kernel/keyboard.h`.
+This layout struct contains a pointer to the default layout, the layout when
+holding shift, and an array containing the key codes of the special keys that
+don't have a char to display (Arrows, shift, caps, etc.).
 
 <details>
     <summary>Example of the .special array in the US layout with left shift key code</summary>
@@ -947,15 +947,15 @@ Key codes received when using an US layout:
 +------+------------+
 ```
 
-Because this key code might not be the same for a different layout, we store the key
-codes for special keys in an array, inside the `layout` struct:
+Because this key code might not be the same for a different layout, we store
+the key codes for special keys in an array, inside the `layout` struct:
 ```c
 en_layout.special[2] = 0x2A;
 ```
 
-Left shift is in the index 2 of the special array because it's the second special key
-in the key code list. To keep track of the special key indexes, we use the
-[`kb_special_indexes`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/include/kernel/keyboard.h#L11-L16)
+Left shift is in the index 2 of the special array because it's the second
+special key in the key code list. To keep track of the special key indexes, we
+use the [`kb_special_indexes`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/include/kernel/keyboard.h#L11-L16)
 enum, defined in the same `keyboard.h` header:
 ```c
 enum kb_special_indexes {
@@ -967,8 +967,9 @@ enum kb_special_indexes {
 };
 ```
 
-Those indexes will remain the same across all layouts (even if the shift key code is
-not the same in 2 layouts, it will be in the same index inside the `.special` array).
+Those indexes will remain the same across all layouts (even if the shift key
+code is not the same in 2 layouts, it will be in the same index inside the
+`.special` array).
 
 Now that we know where our key code is, we can [store them](https://github.com/fs-os/fs-os/blob/3e86c94f25031e66063598dce50551e28bcac749/src/kernel/include/layouts/en.h#L79-L111)
 in order when declaring the layout:
@@ -989,59 +990,98 @@ if (key_code == cur_layout->special[KB_SPECIAL_IDX_LSHIFT])
     /* ... */
 ```
 
-Because the key codes and the `.special` arrays depend on the used layout, and its
-not constant at compile time, we can't use a `switch()` there.
+Because the key codes and the `.special` arrays depend on the used layout, and
+its not constant at compile time, we can't use a `switch()` there.
 
 You can see the key codes for the english layout in [the PS/2 keyboard page](https://wiki.osdev.org/PS2_Keyboard#Scan_Code_Set_1)
 of the osdev wiki.
 
 </details>
 
-Once we know if we should use shift or something like that, we get the final layout
-(default or shift) using the [`get_layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L76-L78)
+Once we know if we should use shift or something like that, we get the final
+layout (default or shift) using the [`get_layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/keyboard.c#L76-L78)
 static inline function.
 
 We get the final char to display from the current layout and store it in the
-`final_key` char variable. If the key was not pressed and it was released, or the
-char can't be printed, we don't need to do anything else.  We only continue if a program is waiting for user input. To check this, we use the [`getting_char`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L65-L66) static variable, set to true when a program [calls `kb_getchar`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L252-L253).
+`final_key` char variable. If the key was not pressed and it was released, or
+the char can't be printed, we don't need to do anything else.  We only continue
+if a program is waiting for user input. To check this, we use the
+[`getting_char`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L65-L66)
+static variable, set to true when a program [calls `kb_getchar`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L252-L253).
 
-Once we know someone wants the input, we check if [`wait_for_eol`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L61-L63) is true or false. This static variable is set by [`kb_raw` and `kb_noraw`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L226-L234), and it's used to know if we should use a line buffer and wait for a newline before `kb_getchar` returns any user input (this is how it's usually managed in modern terminals). If we [are not using](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L141-L144) this line buffer feature, we can [write directly](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L146) to the `getchar_buf` buffer instead of the line buffer (see `kb_getchar` explanation bellow), and we are done.
+Once we know someone wants the input, we check if [`wait_for_eol`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L61-L63)
+is true or false. This static variable is set by [`kb_raw` and `kb_noraw`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L226-L234),
+and it's used to know if we should use a line buffer and wait for a newline
+before `kb_getchar` returns any user input (this is how it's usually managed in
+modern terminals). If we [are not using](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L141-L144)
+this line buffer feature, we can [write directly](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L146)
+to the `getchar_buf` buffer instead of the line buffer (see `kb_getchar`
+explanation bellow), and we are done.
 
-So if we got [this far](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L158-L159), we know the following:
+So if we got [this far](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L158-L159),
+we know the following:
 - The key was **pressed** and not **released**. [We checked this earlier](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L129-L130).
 - The char can be displayed. [We just continue](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L135-L137)
   if it's 0.
 - We are [getting a char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L139-L140).
-  If a program is not waiting for input (sleeping, doing something else, etc.), we just ignore it. See `kb_getchar` explanation bellow.
-- We [want to wait for EOL](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L141-L144) (`'\n'`).
-- We [have room](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L155-L156) for the line input.
+  If a program is not waiting for input (sleeping, doing something else, etc.),
+  we just ignore it. See `kb_getchar` explanation bellow.
+- We [want to wait for EOL](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L141-L144)
+  (`'\n'`).
+- We [have room](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L155-L156)
+  for the line input.
 
-If all those conditions are met, we want to use the line buffer. We [write the key char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L158-L159)
+If all those conditions are met, we want to use the line buffer. We [write the
+key char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L158-L159)
 to the [`getchar_line_buf`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L73)
-array. We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L71) and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input chars
-until the user finished the line (just like in modern linux terminals). As we explained above, to enable and disable this feature, we use the `wait_for_eol` variable and `kb_raw`/`kb_noraw` functions.
+array. We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L71)
+and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input
+chars until the user finished the line (just like in modern linux terminals).
+As we explained above, to enable and disable this feature, we use the
+`wait_for_eol` variable and `kb_raw`/`kb_noraw` functions.
 
-Once we wrote the final char to the line buffer, we need to check if it was a special char. For example:
-- In the [case of `'\n'`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L163-L172), the user is done with the input, and we need to [copy the line buffer](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L165) to the final one, and also [clear the line](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L166) we just moved.
-- In the [case of `'\b'`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L173-L184), because we are using a line buffer, we can edit the input before it gets sent to any program. In this case we [delete the last char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L179-L184) of the input (if it was not empty) and print the `'\b'` char. The backspace char gets handled by the [framebuffer console](#framebuffer-console) (see [this line](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/framebuffer_console.c#L284-L305)), so we don't have to worry about that. We need to check if we have something to delete before printing because we don't want to delete another program's text, for example.
+Once we wrote the final char to the line buffer, we need to check if it was a
+special char. For example:
+- In the [case of `'\n'`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L163-L172),
+  the user is done with the input, and we need to [copy the line buffer](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L165)
+  to the final one, and also [clear the line](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L166)
+  we just moved.
+- In the [case of `'\b'`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L173-L184),
+  because we are using a line buffer, we can edit the input before it gets sent
+  to any program. In this case we [delete the last char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L179-L184)
+  of the input (if it was not empty) and print the `'\b'` char. The backspace
+  char gets handled by the [framebuffer console](#framebuffer-console) (see
+  [this line](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/framebuffer_console.c#L284-L305)),
+  so we don't have to worry about that. We need to check if we have something
+  to delete before printing because we don't want to delete another program's
+  text, for example.
 
-As you can see, we don't always display the character the user just pressed (for example if it pressed backspace with no text to delete), so if the key we just handled was not special, and we [want to print it](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L57-L59) (set by [`kb_echo` and `kb_noecho`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L211-L219)), we can safely [display it](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L185-L192).
+As you can see, we don't always display the character the user just pressed
+(for example if it pressed backspace with no text to delete), so if the key we
+just handled was not special, and we [want to print it](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L57-L59)
+(set by [`kb_echo` and `kb_noecho`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L211-L219)),
+we can safely [display it](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L185-L192).
 
 Once we are done with the keyboard handler, we tell the CPU that we can [resume
 hardware interrupts](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L197-L199).
 
 The [`kb_getchar`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L250-L251)
-function returns the user chars from the keyboard once the `getchar_buf` array is not empty (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/libk/stdio.c#L372-L373)
-is just a wrapper for `kb_getchar`, no `stdin` yet). As we explained above, this array will get filled by `kb_handler` either:
+function returns the user chars from the keyboard once the `getchar_buf` array
+is not empty (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/libk/stdio.c#L372-L373)
+is just a wrapper for `kb_getchar`, no `stdin` yet). As we explained above,
+this array will get filled by `kb_handler` either:
 - When the user has finished writing a line (if `wait_for_eol` is true).
 - When the user presses a key (if `wait_for_eol` is false).
 
-First of all, it sets the [`getting_char`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L65-L66) volatile variable [to true](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L252-L253)
-so we only get input when `kb_getchar` has been called. On each call, it returns a char of the
-`getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L256)
+First of all, it sets the [`getting_char`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L65-L66)
+volatile variable [to true](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L252-L253)
+so we only get input when `kb_getchar` has been called. On each call, it
+returns a char of the `getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L256)
 so gcc doesn't optimize the [while loop](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L257-L258)
 with `-O2`.
 
 This file also has a [`kb_held`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L202-L204)
-function for checking if a char is being held. This `key_flags` array is [set by `kb_handler`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L124-L133) when receiving input.
+function for checking if a char is being held. This `key_flags` array is [set by
+`kb_handler`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L124-L133)
+when receiving input.
 
