@@ -1003,47 +1003,45 @@ static inline function.
 
 We get the final char to display from the current layout and store it in the
 `final_key` char variable. If the key was not pressed and it was released, or the
-char can't be printed, we don't need to do anything else. Then (just like when
-getting a char in a linux terminal) we [print the character](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L130-L131)
-to the screen. We will only print the character corresponding to the key the user
-just pressed when the following is true:
-- The key was **pressed** and not **released**. [We checked this earlier](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L114-L115).
-- The char can be displayed. [We just continue](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L120-L122)
+char can't be printed, we don't need to do anything else.  We only continue if a program is waiting for user input. To check this, we use the [`getting_char`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L65-L66) static variable, set to true when a program [calls `kb_getchar`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L252-L253).
+
+Once we know someone wants the input, we check if [`wait_for_eol`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L61-L63) is true or false. This static variable is set by [`kb_raw` and `kb_noraw`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L226-L234), and it's used to know if we should use a line buffer and wait for a newline before `kb_getchar` returns any user input (this is how it's usually managed in modern terminals). If we [are not using](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L141-L144) this line buffer feature, we can [write directly](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L146) to the `getchar_buf` buffer instead of the line buffer (see `kb_getchar` explanation bellow), and we are done.
+
+So if we got [this far](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L158-L159), we know the following:
+- The key was **pressed** and not **released**. [We checked this earlier](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L129-L130).
+- The char can be displayed. [We just continue](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L135-L137)
   if it's 0.
-- We are [getting a char](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L124-L125).
-  If a program is sleeping, for example, we don't want to print the keys the user is
-  pressing (Although most linux terminals would print those chars). See bellow.
-- If we are not printing "special chars" for `getchar`. In the case of [`'\n'`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L137),
-  we [print it like any other key](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L146),
-  but for [`'\b'`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L147)
-  we need to check if [we actually wrote something](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L153-L155)
-  in the `getchar_line_buf` array, so we don't delete text from another program.
-- The [`print_chars`](https://github.com/fs-os/fs-os/blob/9eff1cc7d1f0cadddde4067638aa52e1e9950f89/src/kernel/keyboard.c#L183-L191)
-  variable is 1.
+- We are [getting a char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L139-L140).
+  If a program is not waiting for input (sleeping, doing something else, etc.), we just ignore it. See `kb_getchar` explanation bellow.
+- We [want to wait for EOL](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L141-L144) (`'\n'`).
+- We [have room](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L155-L156) for the line input.
 
-If all those conditions are met, we print the final character normally.
+If all those conditions are met, we want to use the line buffer. We [write the key char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L158-L159)
+to the [`getchar_line_buf`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L73)
+array. We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L71) and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input chars
+until the user finished the line (just like in modern linux terminals). As we explained above, to enable and disable this feature, we use the `wait_for_eol` variable and `kb_raw`/`kb_noraw` functions.
 
-After that, we [write the key char](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L136-L139)
-to the [`getchar_line_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L59)
-array (as long as [`getting_char`](https://github.com/fs-os/fs-os/blob/80cb16ac0e9c11fbd5e85686da6e77b93724c3c5/src/kernel/keyboard.c#L55-L56)
-is true, see bellow). We need 2 arrays ([`getchar_buf`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L57)
-and `getchar_line_buf`) so the `kb_getchar` function doesn't read the input chars
-until the [user finished the line](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L141-L151)
-(just like in a normal linux terminal).
+Once we wrote the final char to the line buffer, we need to check if it was a special char. For example:
+- In the [case of `'\n'`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L163-L172), the user is done with the input, and we need to [copy the line buffer](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L165) to the final one, and also [clear the line](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L166) we just moved.
+- In the [case of `'\b'`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L173-L184), because we are using a line buffer, we can edit the input before it gets sent to any program. In this case we [delete the last char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L179-L184) of the input (if it was not empty) and print the `'\b'` char. The backspace char gets handled by the [framebuffer console](#framebuffer-console) (see [this line](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/framebuffer_console.c#L284-L305)), so we don't have to worry about that. We need to check if we have something to delete before printing because we don't want to delete another program's text, for example.
 
-The [`kb_getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L194-L195)
-function returns the user chars from the keyboard once the user has finished writing
-a line (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/libk/stdio.c#L285-L286)
-is just a wrapper for `kb_getchar`, no `stdio` yet). It [sets the `getting_char`
-variable to true](https://github.com/fs-os/fs-os/blob/80cb16ac0e9c11fbd5e85686da6e77b93724c3c5/src/kernel/keyboard.c#L208-L209)
-so we only get input when getchar has been called. It returns each char of the
-`getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L197)
-so gcc doesn't optimize the [while loop](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L198-L199)
-with `-O2`.
+As you can see, we don't always display the character the user just pressed (for example if it pressed backspace with no text to delete), so if the key we just handled was not special, and we [want to print it](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L57-L59) (set by [`kb_echo` and `kb_noecho`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L211-L219)), we can safely [display it](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L185-L192).
 
 Once we are done with the keyboard handler, we tell the CPU that we can [resume
-hardware interrupts](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L156-L158).
+hardware interrupts](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L197-L199).
 
-This file also has a [`kb_held`](https://github.com/fs-os/fs-os/blob/423ce9add510271783f64cb42684bcce813cc181/src/kernel/keyboard.c#L161-L163)
-function for checking if a char is being held.
+The [`kb_getchar`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L250-L251)
+function returns the user chars from the keyboard once the `getchar_buf` array is not empty (libk's [`getchar`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/libk/stdio.c#L372-L373)
+is just a wrapper for `kb_getchar`, no `stdin` yet). As we explained above, this array will get filled by `kb_handler` either:
+- When the user has finished writing a line (if `wait_for_eol` is true).
+- When the user presses a key (if `wait_for_eol` is false).
+
+First of all, it sets the [`getting_char`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L65-L66) volatile variable [to true](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L252-L253)
+so we only get input when `kb_getchar` has been called. On each call, it returns a char of the
+`getchar_buf` array. We need a [volatile pointer](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L256)
+so gcc doesn't optimize the [while loop](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L257-L258)
+with `-O2`.
+
+This file also has a [`kb_held`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L202-L204)
+function for checking if a char is being held. This `key_flags` array is [set by `kb_handler`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L124-L133) when receiving input.
 
