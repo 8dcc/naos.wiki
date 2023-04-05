@@ -19,3 +19,6 @@ git clone https://github.com/fs-os/fs-os.wiki.git fs-os-wiki
   necessary so each link remains the same over time, but means that the linked
   version might not be the latest or most updated. Make sure you check the final code
   from the [main branch](https://github.com/fs-os/fs-os/tree/main).
+
+  ![Branch screenshot](https://user-images.githubusercontent.com/29655971/230140097-3622f792-572e-47a3-aae5-c6ef42c47a2b.png)
+
