@@ -1085,3 +1085,136 @@ function for checking if a char is being held. This `key_flags` array is [set by
 `kb_handler`](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L124-L133)
 when receiving input.
 
+### Multitasking
+
+> **Note**
+> The current multitasking system is a very simple Round Robin manual
+> implementation, and its supposed to change soon. It is currently not being
+> used by the OS itself.
+
+The multitasking system is a very simple [Round Robin](https://wiki.osdev.org/Scheduling_Algorithms)
+algorithm that needs to be switched manually. Each task has its own context, and
+the current context is switched when we want to change tasks. The context
+structure is defined as [`Ctx`](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/include/kernel/multitask.h#L9-L21)
+in C, and [`ctx_t`](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/structs.asm#L66-L76)
+in assembly (we will call it `Ctx` from now on).
+
+The first thing we need to do is create the initial kernel task. We do this by
+calling the [`mt_init`](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L27-L29)
+function from `kernel_main`. This function is defined in
+`src/kernel/multitask.asm`. The first `Ctx` struct is declared from that same
+file, using the `istruc` NASM macro (structure instance).
+
+The `Ctx` structs form a double linked list with the `.next` and `.prev`
+property. The first context struct created by `mt_init` will have [itself](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L31-L33)
+as `.next` and `.prev` contexts. This struct also contains a pointer to the
+bottom of the stack of the current task. We [declared a label](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/boot.asm#L62-L68)
+for the bottom of our main kernel stack in `src/kernel/boot.asm`, so we will
+[use that](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L35-L36)
+for the first task.
+
+We [save](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L38-L39)
+the current `esp` register and we also [save](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L41-L43)
+the [current `cr3` register](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/paging.asm#L11-L12)
+used for [paging](#paging) in that same task context.
+
+The `.state` property is not currently being used, we [set it to
+0](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L45-L46).
+We [save](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L48-L49)
+the first task name which is [declared](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L19-L20)
+in that same file.
+
+Once we fill the `first_ctx` struct, we [load it](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L51-L52)
+to the [`mt_current_task`](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L5-L6)
+pointer. This pointer, declared in that same file as *global*, will be used to
+store the address of the current task context struct.
+
+The [`mt_newtask`](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L56-L60)
+assembly function creates a new task with a given name and entry point. We
+allocate the size of a `Ctx` struct, which will be saved to the `eax` register.
+
+> **Note**
+> The `ctx_t_size` symbol is created aromatically by NASM when we create a
+> `struc`. For example `struc NAME` will always create a `NAME_size`.
+
+We [move](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L68-L70)
+the first argument (task name) to `edx` and the second one (entry point) to
+`ecx`. We immediately store the task name to the `.next` property of the new
+context struct we allocated and we fill the flags with zeros.
+
+We also use `edx` to [save](https://github.com/fs-os/fs-os/blob/81c8bfc3a50e38882c2a67e5f52eab4dea4de938/src/kernel/multitask.asm#L75-L77)
+the `cr3` register (For now all tasks use the same virtual memory). We need to
+use a register like `edx` to move `cr3` because we can't `mov` it directly to an
+address.
+
+After this, we insert the new task context pointer we just allocated into the
+double linked list of context structs, right after the current task used to call
+`mt_newtask`. We do the following
+[steps](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.asm#L96-L103):
+
+```
+   [edx] (1)     [eax]       (2) [ecx]
+ [cur_task] -> [new_task] -> [cur_task.next]
+    | ^         | ^  ^ |         ^ |
+    | |---(3)---| |  | |---(4)---| |
+    |-----(5)-----|  |-----(6)-----|
+```
+
+1. Preserve entry point of the program (`ecx`) and store the address of the
+   current task address into `edx`.
+2. Store the current task's `.next` property into `ecx`.
+3. Save that current context address into the new task's `.prev` property.
+4. Save the `.next` property of the current task (`ecx`) into the new task's
+   `.next` property.
+5. Save the new task's address into the current task's `.next` property.
+6. Save the new task's address into the `.prev` property of the old
+   `cur_task.next` (`cur_task.next.prev = new_task`).
+7. Restore `ecx` (entry point of task).
+
+After that, we will [allocate the 16KiB
+stack](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.asm#L105-L114)
+of the new task. We preserve `eax` and `ecx` for the `malloc` call, and we save
+the returned allocated stack to `edx`. We then save that to the `.stack`
+property of the new task context. This property is used to store the top of
+the stack (lowest address of the stack in memory), and it's used to call `free`
+once we want to kill the task.
+
+We then [save on the stack](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.asm#L131-L142)
+the registers that will be popped when switching tasks in reverse order, the
+last one being the entry point of our new function.
+
+The [`mt_switch`](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.asm#L149-L152)
+assembly function changes the current task context to the specified one.
+
+It pushes `edi`, `esi`, `ebp` and `ebx` (System V ABI registers that need to be
+preserved by called) to the stack, and they will be popped in reverse order on
+the next switch call. After that it [updates](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.asm#L161-L169)
+the `.esp` property of the current task.
+
+We [move](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.asm#L171-L174)
+the address of the new task (first parameter) to `esi` and then save that into
+the current task address. We load the `esp` and `cr3` registers (only if `cr3`
+should change).
+
+We pop the `edi`, `esi`, `ebp` and `ebx` registers, which would have been pushed
+by `mt_switch` (or initialized as 0 by `mt_newtask`).
+
+Ending a task with [`mt_endtask`](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.asm#L195-L199)
+is pretty similar to creating one, but we remove the item from the linked list.
+First, we remove the `Ctx` from the linked list. Make the previous item's
+`.next` point to the address at the `.next` property of the task we want to
+free, and then make the next item's `.prev` point to the `.prev` pointer of the
+task we want to free:
+
+```
+ [ prev task ] -> [ task to free ] -> [ next task ]
+      ^   |                              ^   |
+      |   |-------------(1st)------------|   |
+      |-----------------(2nd)----------------|
+```
+
+There are also 2 small functions, one is [`mt_gettask`](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.asm#L240-L243),
+declared in that same assembly file, and the other one is [`dump_task_list`](https://github.com/fs-os/fs-os/blob/cd501df904696d6ad19892f5c1901bd3631722cc/src/kernel/multitask.c#L6),
+declared in `src/kernel/multitask.c`. `mt_gettask` returns a pointer to the
+current `Ctx` struct being used, and `dump_task_list` prints the double linked
+task list in a visual format starting from the current one.
