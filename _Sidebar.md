@@ -30,6 +30,7 @@
     - [PC Speaker](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#pc-speaker)
     - [RTC](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#rtc)
     - [Keyboard](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#keyboard)
+    - [Multitasking](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#multitasking)
 
 #
 
