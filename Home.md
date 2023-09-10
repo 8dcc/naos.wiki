@@ -12,13 +12,26 @@ You can clone the wiki with:
 git clone https://github.com/fs-os/fs-os.wiki.git fs-os-wiki
 ```
 
-### Notes
-- Most of the hyperlinks to the code are permanent links, meaning that the URL will
-  link to any line of any file, even if the file is later moved in the repo, or the
-  file is changed (Because the link indicates the commit when writing). This is
-  necessary so each link remains the same over time, but means that the linked
-  version might not be the latest or most updated. Make sure you check the final code
-  from the [main branch](https://github.com/fs-os/fs-os/tree/main).
+# Important notes
+### Intel Software Developer Manual
+Throughout this wiki, there are a lot of references to the **Intel Software
+Developer Manual**. You can read and download the volumes from the following
+links ([Main website](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html)):
+- Volume 1: [253665-sdm-vol-1.pdf](https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-1-manual.pdf)
+- Volume 2: [325383-sdm-vol-2abcd.pdf](https://community.intel.com/legacyfs/online/drupal_files/managed/a4/60/325383-sdm-vol-2abcd.pdf)
+- Volume 3: [325384-sdm-vol-3abcd.pdf](https://cdrdv2-public.intel.com/671447/325384-sdm-vol-3abcd.pdf)
+- Volume 4: [335592-sdm-vol-4.pdf](https://cdrdv2-public.intel.com/782167/335592-sdm-vol-4.pdf)
 
-  ![Branch screenshot](https://user-images.githubusercontent.com/29655971/230140097-3622f792-572e-47a3-aae5-c6ef42c47a2b.png)
+References to the manuals look something like:
+> See **Vol. 1, Chapter 1.2.3** and **Vol. 3, Figure 4-5**.
+
+### Permanent links
+Most of the hyperlinks to the code are permanent links, meaning that the URL
+will link to any line of any file, even if the file is later moved in the repo,
+or the file is changed (Because the link indicates the commit when writing).
+This is necessary so each link remains the same over time, but means that the
+linked version might not be the latest or most updated. Make sure you check the
+final code from the [main branch](https://github.com/fs-os/fs-os/tree/main).
+
+![Branch screenshot](https://user-images.githubusercontent.com/29655971/230140097-3622f792-572e-47a3-aae5-c6ef42c47a2b.png)
 
