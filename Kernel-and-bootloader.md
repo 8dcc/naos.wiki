@@ -1,20 +1,21 @@
 # Bootloader
 This project uses the [limine](https://github.com/limine-bootloader/limine)
-bootloader and (for now) the [multiboot 1 protocol](https://www.gnu.org/software/grub/manual/multiboot/html_node/Specification.html#Specification).
-The limine repo is cloned and built with the [`limine`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/Makefile#L75-L77)
-make target, and we only need to do this once.
+bootloader and the [multiboot 1 protocol](https://www.gnu.org/software/grub/manual/multiboot/html_node/Specification.html#Specification).
+The limine repo is cloned and built with the [`limine/limine-deploy`](https://github.com/fs-os/fs-os/blob/1e979c87ce184f08dc50d9a96d6d699b4c65c514/Makefile#L90)
+make target. We only need to do this once.
 
 We need the limine bootloader binary for the final ISO. In the [`fs-os.iso`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/Makefile#L64-L73)
-target we copy 2 files, `limine/limine.sys` and `limine/limine-cd.bin`. We also
-copy the limine configuration from `cfg/limine.cfg`, which specifies the boot
-protocol we are using and the path to the kernel binary inside the ISO.
+target, we copy 2 files, `limine/limine.sys` and `limine/limine-cd.bin`. We also
+copy the limine configuration (replacing `(GITHASH)` with the current commit)
+from `cfg/limine.cfg`, which specifies the boot protocol we are using and the
+path to the kernel binary inside the ISO.
 
 # Kernel
 ### Multiboot header
-The `src/kernel/boot.asm` file contains the [multiboot header](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/boot.asm#L28-L41)
+The `src/kernel/boot.asm` file contains the [multiboot header](https://github.com/fs-os/fs-os/blob/1e979c87ce184f08dc50d9a96d6d699b4c65c514/src/kernel/boot.asm#L34-L47)
 (See [specification](https://www.gnu.org/software/grub/manual/multiboot/multiboot.html#OS-image-format))
-with the following [flags](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/boot.asm#L7-L12)
-needed for the bootloader:
+with the following [flags](https://github.com/fs-os/fs-os/blob/1e979c87ce184f08dc50d9a96d6d699b4c65c514/src/kernel/boot.asm#L6-L17)
+needed by the bootloader:
 
 Flag name     | Expression                         | Final value    | Description
 --------------|------------------------------------|----------------|--------------------------------------------
@@ -28,26 +29,86 @@ Flag name     | Expression                         | Final value    | Descriptio
 With this flags we ask for memory map and graphics mode.
 
 We place the values in the `.multiboot` section, which we place first on the
-final kernel binary (See [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/cfg/linker.ld#L18))
+final kernel binary (See [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/cfg/linker.ld#L17))
 for the bootloader. In this multiboot header we also have 5 empty double words
 for different addresses, and 4 fields related to the graphics mode:
-- Mode type: 0, Linear. 1 would mean EGA-standard text mode.
-- Width: 0. We could specify a default width and height, but we want the default
-  values (usually the max resolution the bootloader detects).
-- Height: 0.
-- Depth: 32. Bits per pixel.
+- Mode type:
+  - 0: Linear (selected)
+  - 1: EGA-standard text mode.
+- Width: We could specify a width and height to the bootloader, but we want the
+  default values (usually the max resolution the bootloader detects).
+- Height: Same as Width.
+- Depth: Bits per pixel. We use 32.
 
 ### Entry point
-The entry point of the kernel is `_start`, and its defined in [`src/kernel/boot.asm`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/src/kernel/boot.asm#L67).
+The entry point of the kernel is `_start`, and its defined in [`src/kernel/boot.asm`](https://github.com/fs-os/fs-os/blob/1e979c87ce184f08dc50d9a96d6d699b4c65c514/src/kernel/boot.asm#L80).
 The layout of the final linked kernel binary (and the entry point) is specified
-in the [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/cfg/linker.ld#L3-L4)
+in the [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/cfg/linker.ld#L2-L3)
 linker script. The first thing the kernel does is load the 16KiB stack we
-allocated in that same file (In the `.bss` section) into `ESP`. Then, before
-calling `kernel_main`, we call [`gdt_init`](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L80-L81),
-which loads the [Global Descriptor Table](https://wiki.osdev.org/GDT) we
-allocate on that same file, using the `lgdt` assembly instruction.
+allocated in that same file (In the `.bss` section) into `ESP`.
+
+Before jumping to `kernel_main`, the C entry point, we need to setup some stuff
+from assembly. We call [`gdt_init`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/gdt.asm#L124),
+which loads the [Global Descriptor Table](https://wiki.osdev.org/GDT) (allocated
+in that same file), using the `lgdt` assembly instruction. This is explained in
+the [next section](#GDT).
+
+We also initialize the Floating-Point Unit (FPU) inside `_start`. We do this by
+using the `finit` assembly instruction. This instruction just sets the *FPU
+Control Word* to `0x37F`, which masks floating point exceptions, sets rounding
+to nearest and sets the x87 FPU precision to 64 bits (**Vol. 1, Figure 8-6**).
+This `0x37F` is the same value that will be used later when creating a new task
+context (See [multitasking](#multitasking)). For more information on the FPU,
+see **Vol. 1, Chapter 8**.
+
+After that, we [initialize SSE/SSE2](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/boot.asm#L96-L113). 
+First we check if it's supported by checking `CPUID.1:EDX.SSE[bit 25]` and
+`CPUID.1:EDX.SSE2[bit 26]` (See **Vol. 1, Chapter 10.1** and **Vol. 1, Chapter
+11.1**). The `is_sse_supported` function is defined in [`src/kernel/util.asm`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L138-L167).
+If it's supported, we enable it by:
+1. Clear `CR0.EM[bit 2]`. See **Vol. 1, Chapter 12.8.3**.
+2. Set `CR0.MP[bit 1]`. See **Vol. 3, Chapter 2.5**.
+3. Set `CR0.NE[bit 5]`. See **Vol. 3, Chapter 2.5**.
+4. Set `CR4.OSFXSR[bit 9]`. See **Vol. 3, Chapter 2.5** and **Vol. 1, Chapter
+   10.5.1.2**.
+5. Set `CR4.OSXMMEXCPT[bit 10]`. See **Vol. 3, Chapter 2.5** and **Vol. 1, Chapter
+   14.10**.
+   
+>**Note**  
+>You can skip this step by setting `SSE_SUPPORT=false` in [config.mk](https://github.com/fs-os/fs-os/blob/main/config.mk).
+>This is experimental and only disables basic parts of the code/compilation
+>method.
+
+If the program is compiled with the `DEBUG` macro defined, it also checks if
+the [Model-Specific Register (MSR) is supported](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L169-L191)
+and if the [Time-Stamp Counter (TSC) is supported](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L193-L215).
+We would use the MSR for single-stepping on branches when debugging with the
+Trap Flag (`EFLAGS.TF[bit 8]`) enabled. The TSC will be passed to `handle_debug`
+by `exc_debug` when debugging. See [IDT](#IDT) bellow for more information. For
+more information on the Trap Flag, see **Vol. 1, Chapter 3.4.3.3** and **Vol. 1,
+Figure 3-8**. For more information on our use of MSR, see **Vol. 3, Chapter
+17.4.1** and **Vol. 2, description of WRMSR instruction**. For more information
+on the TSC, see **Vol. 3, Chapter 17.17**.
+
+>**Note**
+>The EFLAGS.TF (Trap Flag) and the MSR.BTF (single-step on branches) flag are
+>currently only used in [`asm_enable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L81-L111)
+>and [`asm_disable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L113-L136).
+>Currently (10/09/2023) this functions are not usable because the `exc_debug`
+>ISR would debug itself when returning. See [IDT](#IDT) bellow for more info.
+
+If the SSE checks or the debug checks fail, a `extern` boolean (declared in
+[src/kernel/kernel.c](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/kernel.c#L152-L165))
+is set to false. Those variables will be checked inside `kernel_main`, and the
+kernel will abort after showing an error message. See [Main function](#main-function)
+bellow.
 
 ### GDT
+As mentioned in [Entry point](#entry-point), one of the first things the kernel
+does is setup the GDT.
+
+<!-- TODO: Add Intel Manuals link for GDT layout! -->
+
 The GDT contains information about memory segments. The GDT entry structure is
 a bit complex, and you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor).
 The entry struct contains the segment's Base (Address in memory), its Limit
