@@ -13,17 +13,19 @@ git clone https://github.com/fs-os/fs-os.wiki.git fs-os-wiki
 ```
 
 # Important notes
-### Intel Software Developer Manual
+### Intel and AMD Software Developer Manuals
 Throughout this wiki, there are a lot of references to the **Intel Software
-Developer Manual**. You can read and download the volumes from the following
-links ([Main website](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html)):
-- Volume 1: [253665-sdm-vol-1.pdf](https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-1-manual.pdf)
-- Volume 2: [325383-sdm-vol-2abcd.pdf](https://community.intel.com/legacyfs/online/drupal_files/managed/a4/60/325383-sdm-vol-2abcd.pdf)
-- Volume 3: [325384-sdm-vol-3abcd.pdf](https://cdrdv2-public.intel.com/671447/325384-sdm-vol-3abcd.pdf)
-- Volume 4: [335592-sdm-vol-4.pdf](https://cdrdv2-public.intel.com/782167/335592-sdm-vol-4.pdf)
+Developer Manual** and some to the **AMD64 Architecture Programmer's Manual**.
+You can read and download the volumes from the following
+links (See also, [Intel download page](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html)):
+- Intel SDM, Volume 1: [253665-sdm-vol-1.pdf](https://www.intel.com/content/dam/www/public/us/en/documents/manuals/64-ia-32-architectures-software-developer-vol-1-manual.pdf)
+- Intel SDM, Volume 2: [325383-sdm-vol-2abcd.pdf](https://community.intel.com/legacyfs/online/drupal_files/managed/a4/60/325383-sdm-vol-2abcd.pdf)
+- Intel SDM, Volume 3: [325384-sdm-vol-3abcd.pdf](https://cdrdv2-public.intel.com/671447/325384-sdm-vol-3abcd.pdf)
+- Intel SDM, Volume 4: [335592-sdm-vol-4.pdf](https://cdrdv2-public.intel.com/782167/335592-sdm-vol-4.pdf)
+- AMD Manual: [24593.pdf](https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/programmer-references/24593.pdf)
 
 References to the manuals look something like:
-> See **Vol. 1, Chapter 1.2.3** and **Vol. 3, Figure 4-5**.
+> See **Vol. 1, Chapter 1.2.3**, **Vol. 3, Figure 4-5** and **AMD Manual, Figure 6-7**.
 
 ### Permanent links
 Most of the hyperlinks to the code are permanent links, meaning that the URL
