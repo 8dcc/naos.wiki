@@ -1,6 +1,7 @@
 
 ### [Home](https://github.com/fs-os/fs-os/wiki)
 - [Home](https://github.com/fs-os/fs-os/wiki)
+- [Important notes](https://github.com/fs-os/fs-os/wiki#important-notes)
 
 #
 
