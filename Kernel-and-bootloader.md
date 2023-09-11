@@ -90,7 +90,7 @@ Figure 3-8**. For more information on our use of MSR, see **Vol. 3, Chapter
 17.4.1** and **Vol. 2, description of WRMSR instruction**. For more information
 on the TSC, see **Vol. 3, Chapter 17.17**.
 
->**Note**
+>**Note**  
 >The EFLAGS.TF (Trap Flag) and the MSR.BTF (single-step on branches) flag are
 >currently only used in [`asm_enable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L81-L111)
 >and [`asm_disable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L113-L136).
@@ -105,64 +105,94 @@ bellow.
 
 ### GDT
 As mentioned in [Entry point](#entry-point), one of the first things the kernel
-does is setup the GDT.
+does is setup the General Descriptor Table (GDT).
 
-<!-- TODO: Add Intel Manuals link for GDT layout! -->
+When operating in [protected mode](https://wiki.osdev.org/Protected_mode), all
+memory access passes through the GDT or the Local Descriptor Table (LDT). We
+will not be using this last table. See **Vol. 3, Chapter 2.1.1** and **Vol. 3,
+Chapter 3.5.1**.
 
-The GDT contains information about memory segments. The GDT entry structure is
-a bit complex, and you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor).
-The entry struct contains the segment's Base (Address in memory), its Limit
-(Size in bytes - 1) and the following flags:
-- The first 4 bits of first byte (first flag byte starting from the entry
-  address, from the top) correspond to the **Present**, **Privilege** and
-  **Type** flags.
-    - The first **Present** byte is 1 if the segment is used.
-    - The **Privilege** field is 2 bits (00) and represents the ring (in our
-      case ring 0).
-    - The last bit of this first half is the **Type bit**. Should be 1 if code
-      or 0 if data. In the first case code, in the second data.
-- The last 4 bits of the byte, are the **Type flags**.
-    - First bit is the **Code** flag, which indicates if there is code in that
-      segment. In that case 1.
-    - Next is the **Conforming** flag. It is 1 if we are able to execute this
-      code from lower privilege segments. Because it's the highest privilege
-      segment, we set it to 1.
-    - Then is the **Readable** bit, which is 1 if we can read constants from
-      that segment.
-    - The last bit is the **Accessed** bit, which is managed by the CPU so we
-      set it to 0.
-- The first half of the second byte corresponds to **Other flags**.
-    - The first bit corresponds to **Granularity**, which indicates if the
-      limit is expressed in bytes or in 4k byte regions. In our case 1.
-    - Next bit is the **32 bit** flag, which is 1 if we are 32 bits.
-    - Last 2 bits are for 64 bits, so we set them to 0.
+Each entry of the GDT contains information about a memory segment (base address,
+access rights, type, usage, etc.). The GDT entry structure is a bit complex, and
+you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor).
+See also **Vol. 3, Figure 3-8** (image bellow), and **AMD Manual, Figure 4-13**.
 
-Note that the **type flags** change depending on our **type bit**. If if
-instead of "Code", the segment is set to "Data", the flags would be
-**Direction** and **Writable** instead of **Conforming** and **Readable**.
+![Vol. 3, Figure 3-8](https://user-images.githubusercontent.com/29655971/267068639-7b1f1e31-6ef8-4cb0-8173-206e34b9cade.png)
 
-We will need to fill the GDT with different entries with that structure. The
-first item of the GDT is the **Null Descriptor**. All the bytes are set to 0,
-but it doesn't really matter as long as the **Present bit** is 0.
-Next is the [kernel code](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L13-L19)
-descriptor, [kernel data](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L20-L26)
-descriptor, [user code](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L27-L33)
-descriptor and [user data](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L34-L40)
+The [Segment Descriptor struct](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/structs.asm#L56-L64)
+contains the segment's *Limit* (Size in bytes minus 1) in bits `0..15`, the
+segment's *Base* (Address in memory) in bits `16..39` (divied in a *word* and a
+*byte*) and the following flags:
+- The first 4 bits of the next byte (bits `15..12` in **Figure 3-8**) correspond
+  to the *Present*, *Privilege* (Descriptor Privilege Level) and *Type* flags.
+    - The first *Present* bit is 1 if the segment is used.
+    - The *Privilege* field is 2 bits long and represents the ring (in our case
+      ring 0).
+    - The last bit of this first half is the *Type* bit. Should be 1 if this is
+      a code segment or 0 if it's for data. In the first case code, in the
+      second data.
+- The last 4 bits of the byte (bits `11..8`) are the *Type* flags.
+    - Bit 11 is the *Executable* flag. If set, it indicates if there is code in
+      that segment. Will be 1 for the kernel code segment and 0 for the kernel
+      data segments.
+    - Bit 10 is the *Direction/Conforming* flag.
+        - On code segments: If set, we are able to execute this code from lower
+          privilege segments. Because our OS is ring 0 only (highest possible
+          privilege) we set it to 1.
+        - On data segments: If clear, the segments grows up (our case). If set,
+          it grows down.
+    - Bit 9 is the *Readable/Writable* flag.
+        - On code segments: If set, read access is allowed. We set it.
+        - On data segments: If set, write access is allowed. We set it.
+    - Bit 8 is the *Accessed* flag. It indicates if the segment has been
+      accessed. It is managed by the CPU so we set it to 0.
+
+After those flags, bits `19..16` of the limit are placed in bits `19..16` of the
+descriptor. Bits `20..23` contain the following flags:
+- Bit 23 corresponds to the *Granularity* flag, which indicates if the limit is
+  expressed in bytes or in 4k byte regions. We set it because we want to work
+  with 4KiB blocks.
+- Bit 22 corresponds to the *Default Operation Size* flag, which is 1 if we are 32 bits.
+- Bit 21 corresponds to the *Long Mode* flag. We are in 32 bits so we set it to 0.
+- Bit 20 is reserved.
+
+At last, bits `31..24` of the base are placed in bits `31..24` of the
 descriptor.
 
-<!-- TODO: tss -->
+We will need to fill the GDT with different entries using that structure. The
+first item of the GDT is the *Null Descriptor*. All the bytes are set to 0,
+but it doesn't really matter as long as the *Present Bit* is 0.
+Next is the [kernel code](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L68-L76)
+descriptor, [kernel data](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L77-L85)
+descriptor and [Task State Segment](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L86-L95)
+(TSS) descriptor (Currently unused).
 
-However, the `lgdt` instruction doesn't want the GDT address, but the address
-of a [GDT descriptor](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L44-L46)
-struct containing the GDT size minus 1 and the GDT address. To get the GDT
-size, we put a label on top of the struct and another one at the bottom, and we
-calculate the difference between the 2. We also need to [set the first bit](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L86-L88)
-of the `cr0` register to 1 (enable protected mode, which should be set to 1 by
-the bootloader), and do a [far jump](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L91-L93),
-which is just a jump to another segment. We do this jump specifying the [segment](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L48-L51)
-(offset of the segment in the GDT), in this case kernel code, and the jump
-offset, in this case the [label bellow](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L95-L96)
-which just returns to `_start`.
+When we are done filling our GDT, we need to load it into the `GDTR` register
+(See **Vol. 3, Chapter 2.4.1**). We can do this with the `lgdt` assembly
+instruction. However, we can't simply pass the address of our GDT to the `lgdt`
+instruction. We need to use a [GDT descriptor](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L98-L100)
+struct containing the GDT size (minus 1) and the GDT address. See also **Vol. 2,
+Operation of LGDT instruction** (image bellow) and **Vol. 3, Figure 2-6**.
+
+![LGDT syntax](https://user-images.githubusercontent.com/29655971/267060354-07695608-99b0-4657-ac44-caf1e90cce66.png)
+
+To get the GDT size, we put a label on top of the GDT struct and another one at
+the bottom, and we calculate the difference between the 2. We [load the GDT](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L140-L141)
+inside `gdt_init` function. Note that we don't pass the `gdt_descriptor` label,
+but we are also *dereferencing* it.
+
+We also need to [set the `CR0.PE` bit](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L142-L144)
+to 1 to enable protected mode (although it should be already set to 1 by the
+bootloader). See **Vol. 3, Chapter 2.5**. Then we do a [far jump](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L149-L152),
+which is just a jump to another segment. We do this jump by specifying the 
+[segment](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L102-L103)
+(offset of the segment in the GDT), in this case kernel code. We just jump to
+the [label bellow](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L95-L96)
+which just returns the `gdt_init` function to `_start`.
+
+I found an interesting video explaining how GDTs work on YouTube: [Link](https://www.youtube.com/watch?v=Wh5nPn2U_1w)
+
+<!-- TODO: tss -->
 
 ### Main function
 After loading the GDT from the assembly we can call our main C function,
