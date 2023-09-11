@@ -25,7 +25,8 @@ links (See also, [Intel download page](https://www.intel.com/content/www/us/en/d
 - AMD Manual: [24593.pdf](https://www.amd.com/content/dam/amd/en/documents/processor-tech-docs/programmer-references/24593.pdf)
 
 References to the manuals look something like:
-> See **Vol. 1, Chapter 1.2.3**, **Vol. 3, Figure 4-5** and **AMD Manual, Figure 6-7**.
+> See **Vol. 1, Chapter 1.2.3**, **Vol. 3, Figure 4-5** and **AMD Manual, Figure
+> 6-7**.
 
 ### Permanent links
 Most of the hyperlinks to the code are permanent links, meaning that the URL
