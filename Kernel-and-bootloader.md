@@ -246,7 +246,7 @@ we will enter the [main kernel function](https://github.com/fs-os/fs-os/blob/8fc
 ### IDT
 The first thing we have to do from the `kernel_main` function is set up the
 *Interrupt Descriptor Table* (IDT). The IDT is a table with a similar structure
-as the GDT. The IDT, however, contains information about [interrupts](https://wiki.osdev.org/Interrupts)
+as the [GDT](#gdt). The IDT, however, contains information about [interrupts](https://wiki.osdev.org/Interrupts)
 and [exceptions](https://wiki.osdev.org/Exceptions) (Note that exceptions are a
 type of interrupt in and of itself). See **Vol. 3, Chapter 6.10**, **Vol. 3,
 Chapter 6.2** and [OSDev wiki page](https://wiki.osdev.org/IDT).
