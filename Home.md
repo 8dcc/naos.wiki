@@ -41,27 +41,27 @@ final code from the [main branch](https://github.com/fs-os/fs-os/tree/main).
 # Acronyms
 Here is a list of some acronyms used throughout this wiki:
 
-| Acronym | Meaning                                     |
-|---------|---------------------------------------------|
-| GDT     | Global Descriptor Table                     |
-| LDT     | Local Descriptor Table (unused)             |
-| IDT     | Interrupt Descriptor Table                  |
-| TSS     | Task State Segment                          |
-| FPU     | Floating-Point Unit                         |
-| SSE     | Streaming SIMD Extensions                   |
-| SIMD    | Single-Instruction Multiple-Data            |
-| MSR     | Model-Specific Register                     |
-| TSC     | Time-Stamp Counter                          |
-| ISR     | Interrupt Service Routine                   |
-| IRQ     | Interrupt Request (i.e. hardware interrupt) |
-| PIC     | Programmable Interrupt Controller           |
-| IO      | Input/Output                                |
-| MMU     | Memory Management Unit                      |
-| TLB     | Translation Lookaside Buffer                |
-| PD      | Page Directory  (Contains Page Tables)      |
-| PT      | Page Table                                  |
-| VGA     | Video Graphics Array                        |
-| RTC     | Real time Clock                             |
+| Acronym | Meaning                                                    |
+|---------|------------------------------------------------------------|
+| GDT     | Global Descriptor Table                                    |
+| LDT     | Local Descriptor Table (unused)                            |
+| IDT     | Interrupt Descriptor Table                                 |
+| TSS     | Task State Segment                                         |
+| FPU     | Floating-Point Unit                                        |
+| SSE     | Streaming SIMD Extensions                                  |
+| SIMD    | Single-Instruction Multiple-Data                           |
+| MSR     | Model-Specific Register                                    |
+| TSC     | Time-Stamp Counter                                         |
+| ISR     | Interrupt Service Routine (also referred to as "handlers") |
+| IRQ     | Interrupt Request (i.e. hardware interrupt)                |
+| PIC     | Programmable Interrupt Controller                          |
+| IO      | Input/Output                                               |
+| MMU     | Memory Management Unit                                     |
+| TLB     | Translation Lookaside Buffer                               |
+| PD      | Page Directory  (Contains Page Tables)                     |
+| PT      | Page Table                                                 |
+| VGA     | Video Graphics Array                                       |
+| RTC     | Real time Clock                                            |
 
 More wiki/code specific ones:
 
