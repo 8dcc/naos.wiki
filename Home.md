@@ -38,3 +38,38 @@ final code from the [main branch](https://github.com/fs-os/fs-os/tree/main).
 
 ![Branch screenshot](https://user-images.githubusercontent.com/29655971/230140097-3622f792-572e-47a3-aae5-c6ef42c47a2b.png)
 
+# Acronyms
+Here is a list of some acronyms used throughout this wiki:
+
+| Acronym | Meaning                                     |
+|---------|---------------------------------------------|
+| GDT     | Global Descriptor Table                     |
+| LDT     | Local Descriptor Table (unused)             |
+| IDT     | Interrupt Descriptor Table                  |
+| TSS     | Task State Segment                          |
+| FPU     | Floating-Point Unit                         |
+| SSE     | Streaming SIMD Extensions                   |
+| SIMD    | Single-Instruction Multiple-Data            |
+| MSR     | Model-Specific Register                     |
+| TSC     | Time-Stamp Counter                          |
+| ISR     | Interrupt Service Routine                   |
+| IRQ     | Interrupt Request (i.e. hardware interrupt) |
+| PIC     | Programmable Interrupt Controller           |
+| IO      | Input/Output                                |
+| MMU     | Memory Management Unit                      |
+| TLB     | Translation Lookaside Buffer                |
+| PD      | Page Directory  (Contains Page Tables)      |
+| PT      | Page Table                                  |
+| VGA     | Video Graphics Array                        |
+| RTC     | Real time Clock                             |
+
+More wiki/code specific ones:
+
+| Acronym | Meaning             |
+|---------|---------------------|
+| FB      | FrameBuffer         |
+| FBC     | FrameBuffer Console |
+| KB      | Keyboard            |
+| EOL     | End Of Line         |
+| EOF     | End Of File         |
+| MT      | MultiTasking        |
