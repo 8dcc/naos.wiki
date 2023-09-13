@@ -244,7 +244,7 @@ we will enter the [main kernel function](https://github.com/fs-os/fs-os/blob/8fc
 
 ### IDT
 The first thing we have to do from the `kernel_main` function is set up the
-Interrupt Descriptor Table (IDT). See **Vol. 3, Chapter 6.10**, **Vol. 3,
+*Interrupt Descriptor Table* (IDT). See **Vol. 3, Chapter 6.10**, **Vol. 3,
 Chapter 6.2** and [OSDev wiki page](https://wiki.osdev.org/IDT).
 
 It is similar in structure to the GDT, but instead of segments, this table is
