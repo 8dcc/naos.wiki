@@ -41,7 +41,7 @@ for different addresses, and 4 fields related to the graphics mode:
 - Depth: Bits per pixel. We use 32.
 
 ### Entry point
-The entry point of the kernel is `_start`, and its defined in [`src/kernel/boot.asm`](https://github.com/fs-os/fs-os/blob/1e979c87ce184f08dc50d9a96d6d699b4c65c514/src/kernel/boot.asm#L80).
+The entry point of the kernel is `_start`, and its defined in [`src/kernel/boot.asm`](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L81).
 The layout of the final linked kernel binary (and the entry point) is specified
 in the [`cfg/linker.ld`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/cfg/linker.ld#L2-L3)
 linker script. The first thing the kernel does is load the 16KiB stack we
@@ -51,7 +51,7 @@ Before jumping to `kernel_main`, the C entry point, we need to setup some stuff
 from assembly. We call [`gdt_init`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/gdt.asm#L124),
 which loads the [Global Descriptor Table](https://wiki.osdev.org/GDT) (allocated
 in that same file), using the `lgdt` assembly instruction. This is explained in
-the [next section](#GDT).
+the [next section](#gdt).
 
 We also initialize the Floating-Point Unit (FPU) inside `_start`. We do this by
 using the `finit` assembly instruction. This instruction just sets the *FPU
@@ -61,7 +61,7 @@ This `0x37F` is the same value that will be used later when creating a new task
 context (See [multitasking](#multitasking)). For more information on the FPU,
 see **Vol. 1, Chapter 8**.
 
-After that, we [initialize SSE/SSE2](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/boot.asm#L96-L113). 
+After that, we [initialize SSE/SSE2](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L97-L114). 
 First we check if it's supported by checking `CPUID.1:EDX.SSE[bit 25]` and
 `CPUID.1:EDX.SSE2[bit 26]` (See **Vol. 1, Chapter 10.1** and **Vol. 1, Chapter
 11.1**). The `is_sse_supported` function is defined in [`src/kernel/util.asm`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L138-L167).
@@ -195,40 +195,58 @@ I found an interesting video explaining how GDTs work on YouTube: [Link](https:/
 <!-- TODO: tss -->
 
 ### Main function
-After loading the GDT from the assembly we can call our main C function,
-`kernel_main`. Before we do this, we need to `push ebx` to the stack as
-argument for the function. From the multiboot standard:
-> ‘EBX’ - Must contain the 32-bit physical address of the Multiboot information
-> structure provided by the boot loader (see [Boot information format](https://www.gnu.org/software/grub/manual/multiboot/multiboot.html#Boot-information-format)).
+After loading the [GDT](#gdt) and everything else mentioned in [entry
+point](#entry-point), we can call our main C function from assembly:
+`kernel_main`.
 
-The bootloader (limine in our case) should load this multiboot information
-struct into `ebx`, so we can pass it to the C function as a `Multiboot*`
-(Pointer to a multiboot info struct). This structure is defined in
-[`src/kernel/include/kernel/multiboot.h`](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/include/kernel/multiboot.h).
+As you can see in [src/kernel/kernel.c](https://github.com/fs-os/fs-os/blob/11cf615aa4987f67085b5fb8f8d70a7efd2efa83/src/kernel/kernel.c#L167-L172),
+the `kernel_main` function takes only one `Multiboot*` argument. This is a
+pointer to the *Multiboot Information* structure, which is provided by the
+bootloader (in our case, [limine](https://github.com/limine-bootloader/limine)).
+This multiboot information is defined in [`src/kernel/include/kernel/multiboot.h`](https://github.com/fs-os/fs-os/blob/main/src/kernel/include/kernel/multiboot.h).
 For now, we only care about the following elements:
-```c
+```c++
 uint32_t flags;      /* Flags indicating what information is available */
 
-uint32_t mem_lower;  /* system memory starting from 0 MiB */
-uint32_t mem_upper;  /* system memory starting from 1 MiB */
+uint32_t mem_lower;  /* System memory starting from 0 MiB */
+uint32_t mem_upper;  /* System memory starting from 1 MiB */
 
 /* ... */
 
-uint64_t framebuffer_addr;   /* address of the pixel framebuffer, should be under 4GiB */
-uint32_t framebuffer_pitch;  /* bytes per row (w * bpp / 8) */
-uint32_t framebuffer_width;  /* width of the final framebuffer returned from the bootloader */
-uint32_t framebuffer_height; /* height of the framebuffer */
-uint8_t framebuffer_bpp;     /* bits per pixel of the framebuffer */
-uint8_t framebuffer_type;    /* final type of the framebuffer. Can be 0, 1 or 2, we want 1 (RGB) */
+/* Framebuffer. Present if flags[bit 12] is present. */
+uint64_t framebuffer_addr;   /* Address of the pixel framebuffer */
+uint32_t framebuffer_pitch;  /* Bytes per row: (w * bpp / 8) */
+uint32_t framebuffer_width;  /* Width of the framebuffer */
+uint32_t framebuffer_height; /* Height of the framebuffer */
+uint8_t framebuffer_bpp;     /* Bits per pixel of the framebuffer */
+uint8_t framebuffer_type;    /* Final type of the framebuffer. Can be 0, 1 or 2. We want 1 (RGB) */
 ```
 
-The `mem_*` fields are used to know how much memory we have, the `framebuffer_*`
-fields are used to check the information of the framebuffer for displaying the
-console, images, etc. (See [framebuffer](#framebuffer)).
+The `mem_*` fields are used to know how much memory the system has available.
+The `framebuffer_*` fields are used to get the framebuffer information that will
+be used for drawing directly on the screen (For example the [Framebuffer Console](#framebuffer-console),
+images, etc.). See also [framebuffer](#framebuffer).
+
+To get this `Multiboot*`, we can just [`push ebx`](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L139-L142)
+to the stack before calling `kernel_main`. The multiboot standard specifies:
+> `EBX` - Must contain the 32-bit physical address of the Multiboot information
+> structure provided by the boot loader (see [Boot information format](https://www.gnu.org/software/grub/manual/multiboot/multiboot.html#Boot-information-format)).
+
+And as you probably know, the [i386 System V ABI](https://www.sco.com/developers/devspecs/abi386-4.pdf)
+specifies:
+> Argument words are pushed onto the stack in reverse order (that is, the
+> rightmost argument in C call syntax has the highest address), preserving the
+> stack's word alignment. All incoming arguments appear on the stack, residing in
+> the stack frame of the caller.
+
+Once we call `kernel_main` from [src/kernel/boot.asm](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L144-L145),
+we will enter the [main kernel function](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/kernel.c#L167-L172).
 
 ### IDT
-Now we are in the [main kernel function](https://github.com/fs-os/fs-os/blob/0beee96acc7a268c358be7567010fc5bbd3b9307/src/kernel/kernel.c#L143).
-The first thing we have to set up is the IDT, or [Interrupt Descriptor Table](https://wiki.osdev.org/IDT).
+The first thing we have to do from the `kernel_main` function is set up the
+Interrupt Descriptor Table (IDT). See **Vol. 3, Chapter 6.10**, **Vol. 3,
+Chapter 6.2** and [OSDev wiki page](https://wiki.osdev.org/IDT).
+
 It is similar in structure to the GDT, but instead of segments, this table is
 used for managing [interrupts](https://wiki.osdev.org/Interrupts) and [execptions](https://wiki.osdev.org/Exceptions)
 (which is a type of interrupt on itself). We do this by creating this
