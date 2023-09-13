@@ -2,8 +2,9 @@
 ### [Home](https://github.com/fs-os/fs-os/wiki)
 - [Home](https://github.com/fs-os/fs-os/wiki)
 - [Important notes](https://github.com/fs-os/fs-os/wiki#important-notes)
+- [Acronyms](https://github.com/fs-os/fs-os/wiki#acronyms)
 
-#
+---
 
 ### [Compiling](https://github.com/fs-os/fs-os/wiki/Compiling)
 - [Compiling](https://github.com/fs-os/fs-os/wiki/Compiling#compiling)
@@ -12,7 +13,7 @@
 - [Makefile structure](https://github.com/fs-os/fs-os/wiki/Compiling#makefile-structure)
     - [Linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script)
 
-#
+---
 
 ### [Kernel and bootloader](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader)
 - [Bootloader](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#bootloader)
@@ -33,7 +34,7 @@
     - [Keyboard](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#keyboard)
     - [Multitasking](https://github.com/fs-os/fs-os/wiki/Kernel-and-bootloader#multitasking)
 
-#
+---
 
 ### [Apps](https://github.com/fs-os/fs-os/wiki/Apps)
 - [sh](https://github.com/fs-os/fs-os/wiki/Apps#sh)
