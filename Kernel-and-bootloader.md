@@ -425,9 +425,9 @@ For example, if an instruction generates a "Page Fault" exception:
 6. The exception number is pushed onto the stack as first argument for `handle_exception`:
 ```
 +--------+
-| 14     | < ESP < First argument of handle_exception
+| 14     | < ESP, First argument of handle_exception
 +--------+
-| EIP    |       < Second argument of handle_exception
+| EIP    | < Second argument of handle_exception
 +--------+
 | CS     |
 +--------+
@@ -436,6 +436,37 @@ For example, if an instruction generates a "Page Fault" exception:
 | ...    |
 +--------+
 ```
+
+There is one exception, though. The exception corresponding to vector number 1
+is the *Debug Exception*. This can be triggered manually (by using `int 0x1`),
+or, for example, in each instruction by setting the *Trap Flag* inside the
+`EFLAGS`. If both the *Trap Flag* (TF) and the *Step on Branch Change* (BTF) bit
+of the Model-Specific Register (MSR) is set, the CPU generates a debug exception
+on branch change instead of in every instruction (branch change meaning: `call`,
+`jmp`, `ret`, `iret`, etc.). For more information on the Trap Flag, see **Vol.
+1, Chapter 3.4.3.3** and **Vol. 1, Figure 3-8**. For more information on the
+*Step on branch change* feature, see **Vol. 3, Chapter 17.4.1** and **Vol. 2,
+description of WRMSR instruction**. For more information on the TSC, see **Vol.
+3, Chapter 17.17**.
+
+In the case of the *Debug Exception*, we don't just use the `EXC_WRAPPER` or
+`EXC_WRAPPER_ERR` assembly macros. We manually declare a [`exc_debug`](https://github.com/fs-os/fs-os/blob/56d411787009baf9b9ef52e83b6b1f22ecf8afbc/src/kernel/idt.asm#L95-L123)
+assembly wrapper for the [`handle_debug`](https://github.com/fs-os/fs-os/blob/56d411787009baf9b9ef52e83b6b1f22ecf8afbc/src/kernel/exceptions.c#L36)
+C function. This function takes 2 arguments: A pointer to a 64 bit number, and
+the value of the `EIP` register when the exception was triggered (i.e. the
+address of the instruction that caused the exception). This 64 bit number is the
+*Time-Stamp Counter* (TSC), and it is useful to measure the performance of
+certain regions of the code. We can simply use the `rdtsc` assembly instruction
+to read the TSC value into `EDX:EAX`. We can then move the `lo` and `hi` parts
+of the number to [2 reserved `dwords`](https://github.com/fs-os/fs-os/blob/56d411787009baf9b9ef52e83b6b1f22ecf8afbc/src/kernel/idt.asm#L45-L49),
+and pass the address of the first one to `handle_debug`. This TSC step is
+skipped if the OS was not compiled with `DEBUG` defined.
+
+> **Note**  
+> GCC in 32 bit systems stores `uint64_t` values in a `lo:hi` structure. When
+> working with pointers as arguments, the address of the `lo` dword is pushed to
+> the stack. For more information, you can see an example in my [8dc/c-stuff](https://github.com/8dcc/c-stuff/blob/main/Misc/64bit-vars-in-32bit-pc.c)
+> repo.
 
 Now that we have mapped the CPU exceptions, we can add some ISRs for things like
 the [Programmable Interval Timer](#pit) (PIT), or the [keyboard](#keyboard). To
