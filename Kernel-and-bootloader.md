@@ -444,10 +444,10 @@ the *Trap Flag* inside the `EFLAGS`. If both the *Trap Flag* (TF) and the *Step
 on Branch Change* (BTF) bit of the Model-Specific Register (MSR) is set, the CPU
 generates a debug exception on branch change instead of in every instruction
 (branch change meaning: `call`, `jmp`, `ret`, `iret`, etc.). For more
-information on the Trap Flag, see **Vol.  1, Chapter 3.4.3.3** and **Vol. 1,
+information on the *Trap Flag*, see **Vol.  1, Chapter 3.4.3.3** and **Vol. 1,
 Figure 3-8**. For more information on the *Step on branch change* feature, see
-**Vol. 3, Chapter 17.4.1** and **Vol. 2, description of WRMSR instruction**. For
-more information on the TSC, see **Vol.  3, Chapter 17.17**.
+**Vol. 3, Chapter 17.4.1** and **Vol. 3, Chapter 17.4.3**. For more information
+on the TSC, see **Vol.  3, Chapter 17.17**.
 
 In the case of the *Debug Exception*, we don't just use the `EXC_WRAPPER` or
 `EXC_WRAPPER_ERR` assembly macros. We manually declare a [`exc_debug`](https://github.com/fs-os/fs-os/blob/56d411787009baf9b9ef52e83b6b1f22ecf8afbc/src/kernel/idt.asm#L95-L123)
