@@ -56,25 +56,25 @@ in that same file), using the `lgdt` assembly instruction. This is explained in
 the [next section](#gdt).
 
 We also initialize the Floating-Point Unit (FPU) inside `_start`. We do this by
-using the `finit` assembly instruction. This instruction just sets the *FPU
-Control Word* to `0x37F`, which masks floating point exceptions, sets rounding
-to nearest and sets the x87 FPU precision to 64 bits (**Vol. 1, Figure 8-6**).
+using the `finit` assembly instruction. This instruction just sets the **FPU
+Control Word** to `0x37F`, which masks floating point exceptions, sets rounding
+to nearest and sets the x87 FPU precision to 64 bits (*Vol. 1, Figure 8-6*).
 This `0x37F` is the same value that will be used later when creating a new task
 context (See [multitasking](#multitasking)). For more information on the FPU,
-see **Vol. 1, Chapter 8**.
+see *Vol. 1, Chapter 8*.
 
 After that, we [initialize SSE/SSE2](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L97-L114). 
 First we check if it's supported by checking `CPUID.1:EDX.SSE[bit 25]` and
-`CPUID.1:EDX.SSE2[bit 26]` (See **Vol. 1, Chapter 10.1** and **Vol. 1, Chapter
-11.1**). The `is_sse_supported` function is defined in [`src/kernel/util.asm`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L138-L167).
+`CPUID.1:EDX.SSE2[bit 26]` (See *Vol. 1, Chapter 10.1* and *Vol. 1, Chapter
+11.1*). The `is_sse_supported` function is defined in [`src/kernel/util.asm`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L138-L167).
 If it's supported, we enable it by:
-1. Clear `CR0.EM[bit 2]`. See **Vol. 1, Chapter 12.8.3**.
-2. Set `CR0.MP[bit 1]`. See **Vol. 3, Chapter 2.5**.
-3. Set `CR0.NE[bit 5]`. See **Vol. 3, Chapter 2.5**.
-4. Set `CR4.OSFXSR[bit 9]`. See **Vol. 3, Chapter 2.5** and **Vol. 1, Chapter
-   10.5.1.2**.
-5. Set `CR4.OSXMMEXCPT[bit 10]`. See **Vol. 3, Chapter 2.5** and **Vol. 1, Chapter
-   14.10**.
+1. Clear `CR0.EM[bit 2]`. See *Vol. 1, Chapter 12.8.3*.
+2. Set `CR0.MP[bit 1]`. See *Vol. 3, Chapter 2.5*.
+3. Set `CR0.NE[bit 5]`. See *Vol. 3, Chapter 2.5*.
+4. Set `CR4.OSFXSR[bit 9]`. See *Vol. 3, Chapter 2.5* and *Vol. 1, Chapter
+   10.5.1.2*.
+5. Set `CR4.OSXMMEXCPT[bit 10]`. See *Vol. 3, Chapter 2.5* and *Vol. 1, Chapter
+   14.10*.
    
 >**Note**  
 >You can skip this step by setting `SSE_SUPPORT=false` in [config.mk](https://github.com/fs-os/fs-os/blob/main/config.mk).
@@ -82,15 +82,15 @@ If it's supported, we enable it by:
 >method.
 
 If the program is compiled with the `DEBUG` macro defined, it also checks if
-the [Model-Specific Register (MSR) is supported](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L169-L191)
-and if the [Time-Stamp Counter (TSC) is supported](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L193-L215).
+the [**Model-Specific Register** (MSR) is supported](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L169-L191)
+and if the [**Time-Stamp Counter** (TSC) is supported](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L193-L215).
 We would use the MSR for single-stepping on branches when debugging with the
 Trap Flag (`EFLAGS.TF[bit 8]`) enabled. The TSC will be passed to `handle_debug`
 by `exc_debug` when debugging. See [IDT](#IDT) bellow for more information. For
-more information on the Trap Flag, see **Vol. 1, Chapter 3.4.3.3** and **Vol. 1,
-Figure 3-8**. For more information on our use of MSR, see **Vol. 3, Chapter
-17.4.1** and **Vol. 2, description of WRMSR instruction**. For more information
-on the TSC, see **Vol. 3, Chapter 17.17**.
+more information on the Trap Flag, see *Vol. 1, Chapter 3.4.3.3* and *Vol. 1,
+Figure 3-8*. For more information on our use of MSR, see *Vol. 3, Chapter
+17.4.1* and *Vol. 2, description of WRMSR instruction*. For more information
+on the TSC, see *Vol. 3, Chapter 17.17*.
 
 >**Note**  
 >The EFLAGS.TF (Trap Flag) and the MSR.BTF (single-step on branches) flag are
@@ -100,7 +100,7 @@ on the TSC, see **Vol. 3, Chapter 17.17**.
 >ISR would debug itself when returning. See [IDT](#IDT) bellow for more info.
 
 If the SSE checks or the debug checks fail, a `extern` boolean (declared in
-[src/kernel/kernel.c](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/kernel.c#L152-L165))
+[`src/kernel/kernel.c`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/kernel.c#L152-L165))
 is set to false. Those variables will be checked inside `kernel_main`, and the
 kernel will abort after showing an error message. See [Main function](#main-function)
 bellow.
@@ -108,55 +108,58 @@ bellow.
 ## GDT
 
 As mentioned in [Entry point](#entry-point), one of the first things the kernel
-does is setup the General Descriptor Table (GDT).
+does is setup the **General Descriptor Table** (GDT).
 
 When operating in [protected mode](https://wiki.osdev.org/Protected_mode), all
-memory access passes through the GDT or the Local Descriptor Table (LDT). We
-will not be using this last table. See **Vol. 3, Chapter 2.1.1** and **Vol. 3,
-Chapter 3.5.1**.
+memory access passes through the GDT or the **Local Descriptor Table** (LDT). We
+will not be using this last table. See *Vol. 3, Chapter 2.1.1* and *Vol. 3,
+Chapter 3.5.1*.
 
 Each entry of the GDT contains information about a memory segment (base address,
 access rights, type, usage, etc.). The GDT entry structure is a bit complex, and
 you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor).
-See also **Vol. 3, Figure 3-8** (image bellow), and **AMD Manual, Figure 4-13**.
+See also *Vol. 3, Figure 3-8* (image bellow), and *AMD Manual, Figure 4-13*.
 
 ![Vol. 3, Figure 3-8](https://user-images.githubusercontent.com/29655971/267068639-7b1f1e31-6ef8-4cb0-8173-206e34b9cade.png)
 
-The [Segment Descriptor struct](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/structs.asm#L56-L64)
+The [**Segment Descriptor** struct](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/structs.asm#L56-L64)
 contains the segment's *Limit* (Size in bytes minus 1) in bits `0..15`, the
-segment's *Base* (Address in memory) in bits `16..39` (divied in a *word* and a
-*byte*) and the following flags:
-- The first 4 bits of the next byte (bits `15..12` in **Figure 3-8**) correspond
-  to the *Present*, *Privilege* (Descriptor Privilege Level) and *Type* flags.
-    - The first *Present* bit is 1 if the segment is used.
-    - The *Privilege* field is 2 bits long and represents the ring (in our case
-      ring 0).
-    - The last bit of this first half is the *Type* bit. Should be 1 if this is
-      a code segment or 0 if it's for data. In the first case code, in the
+segment's **Base** (Address in memory) in bits `16..39` (divided in a *word* and
+a *byte*) and the following flags:
+- The first 4 bits of the next byte (bits `15..12` in *Vol.3 Figure 3-8*)
+  correspond to the **Present**, **Privilege** (Descriptor Privilege Level) and
+  **Type** flags.
+    - The first **Present** bit is 1 if the segment is used.
+    - The **Privilege** field is 2 bits long and represents the ring (in our
+      case ring 0).
+    - The last bit of this first half is the **Type** bit. Should be 1 if this
+      is a code segment or 0 if it's for data. In the first case code, in the
       second data.
-- The last 4 bits of the byte (bits `11..8`) are the *Type* flags.
-    - Bit 11 is the *Executable* flag. If set, it indicates if there is code in
-      that segment. Will be 1 for the kernel code segment and 0 for the kernel
-      data segments.
-    - Bit 10 is the *Direction/Conforming* flag.
+- The last 4 bits of the byte (bits `11..8`) are the **Type** flags.
+    - Bit 11 is the **Executable** flag. If set, it indicates if there is code
+      in that segment. Will be 1 for the kernel code segment and 0 for the
+      kernel data segments.
+    - Bit 10 is the **Direction/Conforming** flag.
         - On code segments: If set, we are able to execute this code from lower
           privilege segments. Because our OS is ring 0 only (highest possible
           privilege) we set it to 1.
         - On data segments: If clear, the segments grows up (our case). If set,
           it grows down.
-    - Bit 9 is the *Readable/Writable* flag.
+    - Bit 9 is the **Readable/Writable** flag.
         - On code segments: If set, read access is allowed. We set it.
         - On data segments: If set, write access is allowed. We set it.
-    - Bit 8 is the *Accessed* flag. It indicates if the segment has been
+    - Bit 8 is the **Accessed** flag. It indicates if the segment has been
       accessed. It is managed by the CPU so we set it to 0.
 
 After those flags, bits `19..16` of the limit are placed in bits `19..16` of the
 descriptor. Bits `20..23` contain the following flags:
-- Bit 23 corresponds to the *Granularity* flag, which indicates if the limit is
-  expressed in bytes or in 4k byte regions. We set it because we want to work
+- Bit 23 corresponds to the **Granularity** flag, which indicates if the limit
+  is expressed in bytes or in 4k byte regions. We set it because we want to work
   with 4KiB blocks.
-- Bit 22 corresponds to the *Default Operation Size* flag, which is 1 if we are 32 bits.
-- Bit 21 corresponds to the *Long Mode* flag. We are in 32 bits so we set it to 0.
+- Bit 22 corresponds to the **Default Operation Size** flag, which is 1 if we
+  are 32 bits.
+- Bit 21 corresponds to the **Long Mode** flag. We are in 32 bits so we set it
+  to 0.
 - Bit 20 is reserved.
 
 At last, bits `31..24` of the base are placed in bits `31..24` of the
@@ -171,22 +174,22 @@ descriptor and [Task State Segment](https://github.com/fs-os/fs-os/blob/59d2f988
 (TSS) descriptor (Currently unused).
 
 When we are done filling our GDT, we need to load it into the `GDTR` register
-(See **Vol. 3, Chapter 2.4.1**). We can do this with the `lgdt` assembly
+(See *Vol. 3, Chapter 2.4.1*). We can do this with the `lgdt` assembly
 instruction. However, we can't simply pass the address of our GDT to the `lgdt`
-instruction. We need to use a [GDT descriptor](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L98-L100)
-struct containing the GDT size (minus 1) and the GDT address. See also **Vol. 2,
-Operation of LGDT instruction** (image bellow) and **Vol. 3, Figure 2-6**.
+instruction. We need to use a [**GDT descriptor**](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L98-L100)
+struct containing the GDT size (minus 1) and the GDT address. See also *Vol. 2,
+Operation of LGDT instruction* (image bellow) and *Vol. 3, Figure 2-6*.
 
 ![LGDT syntax](https://user-images.githubusercontent.com/29655971/267060354-07695608-99b0-4657-ac44-caf1e90cce66.png)
 
 To get the GDT size, we put a label on top of the GDT struct and another one at
 the bottom, and we calculate the difference between the 2. We [load the GDT](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L140-L141)
 inside `gdt_init` function. Note that we don't pass the `gdt_descriptor` label,
-but we are also *dereferencing* it.
+but we are also **dereferencing** it.
 
 We also need to [set the `CR0.PE` bit](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L142-L144)
 to 1 to enable protected mode (although it should be already set to 1 by the
-bootloader). See **Vol. 3, Chapter 2.5**. Then we do a [far jump](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L149-L152),
+bootloader). See *Vol. 3, Chapter 2.5*. Then we do a [far jump](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L149-L152),
 which is just a jump to another segment. We do this jump by specifying the 
 [segment](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L102-L103)
 (offset of the segment in the GDT), in this case kernel code. We just jump to
@@ -203,9 +206,9 @@ After loading the [GDT](#gdt) and everything else mentioned in [entry
 point](#entry-point), we can call our main C function from assembly:
 `kernel_main`.
 
-As you can see in [src/kernel/kernel.c](https://github.com/fs-os/fs-os/blob/11cf615aa4987f67085b5fb8f8d70a7efd2efa83/src/kernel/kernel.c#L167-L172),
+As you can see in [`src/kernel/kernel.c`](https://github.com/fs-os/fs-os/blob/11cf615aa4987f67085b5fb8f8d70a7efd2efa83/src/kernel/kernel.c#L167-L172),
 the `kernel_main` function takes only one `Multiboot*` argument. This is a
-pointer to the *Multiboot Information* structure, which is provided by the
+pointer to the **Multiboot Information** structure, which is provided by the
 bootloader (in our case, [limine](https://github.com/limine-bootloader/limine)).
 This multiboot information is defined in [`src/kernel/include/kernel/multiboot.h`](https://github.com/fs-os/fs-os/blob/main/src/kernel/include/kernel/multiboot.h).
 For now, we only care about the following elements:
@@ -244,43 +247,41 @@ specifies:
 > stack's word alignment. All incoming arguments appear on the stack, residing in
 > the stack frame of the caller.
 
-Once we call `kernel_main` from [src/kernel/boot.asm](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L144-L145),
+Once we call `kernel_main` from [`src/kernel/boot.asm`](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L144-L145),
 we will enter the [main kernel function](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/kernel.c#L167-L172).
 
 ## IDT
 
 The first thing we have to do from the `kernel_main` function is set up the
-*Interrupt Descriptor Table* (IDT). The IDT is a table with a similar structure
-as the [GDT](#gdt). The IDT, however, contains information about [interrupts](https://wiki.osdev.org/Interrupts)
-and [exceptions](https://wiki.osdev.org/Exceptions) (Note that exceptions are a
-type of interrupt in and of itself). See **Vol. 3, Chapter 6.10**, **Vol. 3,
-Chapter 6.2** and [OSDev wiki page](https://wiki.osdev.org/IDT).
+**Interrupt Descriptor Table** (IDT). The IDT is a table with a similar structure
+as the [GDT](#gdt). The IDT, however, contains information about [**interrupts**](https://wiki.osdev.org/Interrupts)
+and [**exceptions**](https://wiki.osdev.org/Exceptions) (Note that exceptions
+are a type of interrupt in and of itself). See *Vol. 3, Chapter 6.10*, *Vol. 3,
+Chapter 6.2* and [OSDev wiki page](https://wiki.osdev.org/IDT).
 
 ### What is an interrupt?
-
-First of all, what is an interrupt?
 
 > **From Vol.3, Chapter 6.1**  
 > Interrupts and exceptions are events that indicate that a condition exists
 > somewhere in the system, the processor, or within the currently executing
 > program or task that requires the attention of a processor. [...]
 >
-> *Interrupts* occur at random times during the execution of a program, in
+> **Interrupts** occur at random times during the execution of a program, in
 > response to signals from **hardware**. [...] **Software** can also generate
 > interrupts by executing the `INT n` instruction.
 >
-> *Exceptions* occur when the processor detects an error condition while executing
-> an instruction, such as division by zero.
+> **Exceptions** occur when the processor detects an error condition while
+> executing an instruction, such as division by zero.
 
 From that, we can gather the following types of interrupts:
-- [Exceptions](https://wiki.osdev.org/Exceptions): Generated by the CPU to
+- [**Exceptions**](https://wiki.osdev.org/Exceptions): Generated by the CPU to
   indicate an event that indicates attention. Usually errors like division by 0,
   page faults, etc.
-- [Interrupt Requests](https://en.wikipedia.org/wiki/Interrupt_request_(PC_architecture))
+- [**Interrupt Requests**](https://en.wikipedia.org/wiki/Interrupt_request_(PC_architecture))
   (IRQs): Also referred to as hardware interrupts. These are generated by a
   device to indicate that an event happened. For example a key press, mouse
   movement, etc.
-- [Software Interrupts](https://en.wikipedia.org/wiki/Operating_system#Software_interrupt):
+- [**Software Interrupts**](https://en.wikipedia.org/wiki/Operating_system#Software_interrupt):
   These are generated by software and are normally used for *syscalls*. If you
   are familiar with assembly on linux, you probably have used `int 0x80` to do a
   syscall.
@@ -288,35 +289,37 @@ From that, we can gather the following types of interrupts:
 ### Interrupt Service Routines (ISRs)
 
 Each index in the IDT corresponds to the vector number of each exception or
-interrupt (See **Vol. 3, Chapter 6.2** and **Vol. 3, Table 6-1**). Generally
+interrupt (See *Vol. 3, Chapter 6.2* and *Vol. 3, Table 6-1*). Generally
 speaking, the idea behind the IDT is to provide [procedures](https://stackoverflow.com/questions/721090/what-is-the-difference-between-a-function-and-a-procedure)
 that will be used to handle each interrupt or exception of the IDT. These
-procedures are called [Interrupt Service Routines](https://wiki.osdev.org/Interrupt_Service_Routines)
-(ISRs) or just Interrupt Handlers (See **Vol.3, Chapter 6.12**). The IDT has 256
+procedures are called [**Interrupt Service Routines**](https://wiki.osdev.org/Interrupt_Service_Routines)
+(ISRs) or just Interrupt Handlers (See *Vol.3, Chapter 6.12*). The IDT has 256
 entries, but we don't need to fill all of them.
 
-The entries of the IDT are called *IDT Descriptors* or *Gate Descriptors*, and
-they use the [`idt_entry`](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/include/kernel/idt.h#L74-L100)
+The entries of the IDT are called **IDT Descriptors** or **Gate Descriptors**,
+and they use the [`idt_entry`](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/include/kernel/idt.h#L74-L100)
 struct from the code. Depending on the type of interrupt from the list above,
 there are usually 3 kinds of IDT Descriptors we can use:
-- **Task-gate descriptor**: Used for multitasking with the Task-State Segment (TSS). Unused.
-- **Interrupt-gate descriptor**: Normally used for *Software Interrupts* and
-  *Hardware Interrupts*. When they return from the ISR, they jump to the
-  **next** instruction after the one that generated the interrupt (i.e. the
-  instruction that generated the interrupt is **not** retried).
-- **Trap-gate descriptor**: Normally used for *Exceptions*. When they return
-  from the ISR, they **retry** the instruction that **generated** the exception.
+- **Task-gate descriptor**: Used for multitasking with the **Task-State
+  Segment** (TSS). Unused.
+- **Interrupt-gate descriptor**: Normally used for **Software Interrupts** and
+  **Hardware Interrupts**. When they return from the ISR, they jump to the
+  *next* instruction after the one that generated the interrupt (i.e. the
+  instruction that generated the interrupt is *not* retried).
+- **Trap-gate descriptor**: Normally used for **Exceptions**. When they return
+  from the ISR, they *retry* the instruction that *generated* the exception.
   
-See **Vol. 3, Chapter 6.11** and **Vol. 3, Figure 6-2** (image bellow).
+See *Vol. 3, Chapter 6.11* and *Vol. 3, Figure 6-2* (image bellow).
 
 ![Vol.3 Figure 6-2. IDT Gate Descriptors](https://user-images.githubusercontent.com/29655971/267732383-baf45fc5-1ae6-485f-9ba3-f2b9b3ac35b7.png)
 
 The structure of a IDT descriptor is the following:
-- Bits `0..15` correspond to bits `0..15` of the ISR offset inside the specified GDT segment.
-- Bits `16..31` correspond to the *Segment Selector* of the [GDT](#gdt).
+- Bits `0..15` correspond to bits `0..15` of the ISR offset inside the specified
+  GDT segment.
+- Bits `16..31` correspond to the **Segment Selector** of the [GDT](#gdt).
 - Bits `32..36` are reserved. In the struct is just stored as a `zero` byte.
 - Bits `37..39` are zeros.
-- Bits `40..43` correspond to the *Gate Type*. If we look at the IDT descriptor
+- Bits `40..43` correspond to the **Gate Type**. If we look at the IDT descriptor
   type list above, we can see that we will only use 32 bit interrupt gates and
   32 bit trap gates. Full type list (See also [`idt_gate_types`](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/include/kernel/idt.h#L24-L40)
   enum):
@@ -326,34 +329,35 @@ The structure of a IDT descriptor is the following:
     - `1110`: 32-bit Interrupt Gate.
     - `1111`: 32-bit Trap Gate.
 - Bit `44` is zero.
-- Bits `45..46` correspond to the *Descriptor Privilege Level*. Ignored by hardware interrupts.
-- Bit `47` is the *Present Bit*. Must be 1.
+- Bits `45..46` correspond to the **Descriptor Privilege Level**. Ignored by
+  hardware interrupts.
+- Bit `47` is the **Present Bit**. Must be 1.
 - Bits `48..63` correspond to bits `16..31` of the ISR offset.
 
 ### Filling the IDT
 
-We declare the actual IDT in [src/kernel/idt.c](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/idt.c#L15-L18),
+We declare the actual IDT in [`src/kernel/idt.c`](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/idt.c#L15-L18),
 and each entry is created from the [`register_isr`](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/idt.c#L37-L45)
 static function. This function takes the vector number of the interrupt (`idx`
 in the IDT), a pointer to the procedure that will be used as ISR, and a
-`trap_gate` boolean used to determine the *Gate Type*.
+`trap_gate` boolean used to determine the **Gate Type**.
 
 > **Note**  
 > The order of the struct members when creating an `idt_entry` inside
 > `register_isr()` is arbitrary. The correct order is defined in the IDT header.
 
 We fill the IDT by calling this `register_isr` function from [`idt_init`](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/idt.c#L77).
-The first thing this `idt_init` function does, is fill the *IDT Descriptor* that
-we will use later when loading the IDT. This step is the same as the one in
+The first thing this `idt_init` function does, is fill the **IDT Descriptor**
+that we will use later when loading the IDT. This step is the same as the one in
 [GDT](#gdt).
 
 After that, it calls the [`pic_remap`](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/idt.c#L48-L54)
-static function. PIC stands for [Programmable Interrupt Controller](https://wiki.osdev.org/PIC),
+static function. PIC stands for [**Programmable Interrupt Controller**](https://wiki.osdev.org/PIC),
 and we need to use it to remap hardware interrupts. By default, the vector
 numbers for hardware interrupts overlap with CPU exceptions (hardware interrupts
 start at interrupt `0x08`, which is the ["double fault"](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/exceptions.c#L17)
-CPU exception). We will remap the first 8 hardware interrupts from `0x08..0x0F` to
-`0x20..0x28`, and the other 8 (from the 2nd PIC) from `0x70..0x77` to
+CPU exception). We will remap the first 8 hardware interrupts from `0x08..0x0F`
+to `0x20..0x28`, and the other 8 (from the 2nd PIC) from `0x70..0x77` to
 `0x40..0x47`. We do this by writing to specific [IO ports](https://wiki.osdev.org/Port_IO)
 using the [`io_outb`](https://github.com/fs-os/fs-os/blob/0a5dea354e271b298a02f798de2d6d56a7a3fe68/src/kernel/io.asm#L40-L57)
 assembly functions.
@@ -363,19 +367,19 @@ Once the hardware interrupts are remapped, we can register the ISRs. We will
 then [manually map the hardware interrupts](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/idt.c#L110-L112),
 and finally [map the remaining interrupts](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/idt.c#L114-L119)
 to a generic ISR that will ignore the exceptions. Note that we change the last
-argument to `register_isr` depending on the *Gate Type* (We pass `true` for CPU
-exceptions, `false` otherwise).
+argument to `register_isr` depending on the **Gate Type** (We pass `true` for
+CPU exceptions, `false` otherwise).
 
 ### Exception handlers
 
 All those [`exc_*`](https://github.com/fs-os/fs-os/blob/0a5dea354e271b298a02f798de2d6d56a7a3fe68/src/kernel/idt.asm#L70-L123)
 and [`irq_*`](https://github.com/fs-os/fs-os/blob/0a5dea354e271b298a02f798de2d6d56a7a3fe68/src/kernel/idt.asm#L125-L164)
-procedures are defined in [src/kernel/idt.asm](https://github.com/fs-os/fs-os/blob/main/src/kernel/idt.asm). We use
+procedures are defined in [`src/kernel/idt.asm`](https://github.com/fs-os/fs-os/blob/main/src/kernel/idt.asm). We use
 [two NASM macros](https://github.com/fs-os/fs-os/blob/0a5dea354e271b298a02f798de2d6d56a7a3fe68/src/kernel/idt.asm#L2-L39)
 to declare all the assembly procedures used for handling CPU exceptions. We need
-2 because some of the CPU exceptions push an *Error Code* onto the stack before
-calling the ISR (See **Vol. 3, Table 6-1**). This is important because these
-`exc_*` wrappers will pass the exception number and the address of the
+2 because some of the CPU exceptions push an **Error Code** onto the stack
+before calling the ISR (See *Vol. 3, Table 6-1*). This is important because
+these `exc_*` wrappers will pass the exception number and the address of the
 instruction that caused the exception to the [`handle_exception`](https://github.com/fs-os/fs-os/blob/0a5dea354e271b298a02f798de2d6d56a7a3fe68/src/kernel/exceptions.c#L8-L34)
 C function.
 
@@ -383,8 +387,8 @@ When an instruction generates a CPU exception, the CPU pushes some values onto
 the stack before calling the ISR associated to the vector number of the
 exception. We want to pass the `EIP` value to `handle_exception`, because it
 indicates the address of the instruction that caused the exception. If the
-exception has an error code, it is pushed *after* the `EIP` value, so we need to
-`pop` it from the stack to get the value we are looking for (i.e. add 4 to
+exception has an error code, it is pushed **after** the `EIP` value, so we need
+to `pop` it from the stack to get the value we are looking for (i.e. add 4 to
 `ESP`).
 
 > **Note**  
@@ -451,24 +455,24 @@ For example, if an instruction generates a "Page Fault" exception:
 ```
 
 There is one case where we manually declare a wrapper, though. The exception
-corresponding to vector number 1 is the *Debug Exception*. This can be triggered
-manually (by using `int 0x1`), or, for example, in each instruction by setting
-the *Trap Flag* inside the `EFLAGS`. If both the *Trap Flag* (TF) and the *Step
-on Branch Change* (BTF) bit of the Model-Specific Register (MSR) is set, the CPU
-generates a debug exception on branch change instead of in every instruction
-(branch change meaning: `call`, `jmp`, `ret`, `iret`, etc.). For more
-information on the *Trap Flag*, see **Vol.  1, Chapter 3.4.3.3** and **Vol. 1,
-Figure 3-8**. For more information on the *Step on branch change* feature, see
-**Vol. 3, Chapter 17.4.1** and **Vol. 3, Chapter 17.4.3**. For more information
-on the TSC, see **Vol.  3, Chapter 17.17**.
+corresponding to vector number 1 is the **Debug Exception**. This can be
+triggered manually (by using `int 0x1`), or, for example, in each instruction by
+setting the **Trap Flag** inside the `EFLAGS`. If both the **Trap Flag** (TF)
+and the **Step on Branch Change** (BTF) bit of the Model-Specific Register (MSR)
+is set, the CPU generates a debug exception on branch change instead of in every
+instruction (branch change meaning: `call`, `jmp`, `ret`, `iret`, etc.). For
+more information on the **Trap Flag**, see *Vol.  1, Chapter 3.4.3.3* and *Vol.
+1, Figure 3-8*. For more information on the **Step on branch change** feature,
+see *Vol. 3, Chapter 17.4.1* and *Vol. 3, Chapter 17.4.3*. For more information
+on the TSC, see *Vol.  3, Chapter 17.17*.
 
-In the case of the *Debug Exception*, we don't just use the `EXC_WRAPPER` or
+In the case of the **Debug Exception**, we don't just use the `EXC_WRAPPER` or
 `EXC_WRAPPER_ERR` assembly macros. We manually declare a [`exc_debug`](https://github.com/fs-os/fs-os/blob/56d411787009baf9b9ef52e83b6b1f22ecf8afbc/src/kernel/idt.asm#L95-L123)
 assembly wrapper for the [`handle_debug`](https://github.com/fs-os/fs-os/blob/56d411787009baf9b9ef52e83b6b1f22ecf8afbc/src/kernel/exceptions.c#L36)
 C function. This function takes 2 arguments: A pointer to a 64 bit number, and
 the value of the `EIP` register when the exception was triggered (i.e. the
 address of the instruction that caused the exception). This 64 bit number is the
-*Time-Stamp Counter* (TSC), and it is useful to measure the performance of
+**Time-Stamp Counter** (TSC), and it is useful to measure the performance of
 certain regions of the code. We can simply use the `rdtsc` assembly instruction
 to read the TSC value into `EDX:EAX`. We can then move the `lo` and `hi` parts
 of the number to [2 reserved `dwords`](https://github.com/fs-os/fs-os/blob/56d411787009baf9b9ef52e83b6b1f22ecf8afbc/src/kernel/idt.asm#L45-L49),
@@ -478,7 +482,7 @@ skipped if the OS was not compiled with `DEBUG` defined.
 > **Note**  
 > GCC in 32 bit systems stores `uint64_t` values in a `lo:hi` structure. When
 > working with pointers as arguments, the address of the `lo` dword is pushed to
-> the stack. For more information, you can see an example in my [8dc/c-stuff](https://github.com/8dcc/c-stuff/blob/main/Misc/64bit-vars-in-32bit-pc.c)
+> the stack. For more information, you can see an example in my [8dcc/c-stuff](https://github.com/8dcc/c-stuff/blob/main/Misc/64bit-vars-in-32bit-pc.c)
 > repo.
 
 Now that we have mapped the CPU exceptions, we can add some ISRs for things like
@@ -492,7 +496,7 @@ procedures as ISRs of [interrupts 32 and 33](https://github.com/fs-os/fs-os/blob
 
 ### Loading the IDT
 
-Once we have the IDT filled, we can load the *IDT Descriptor* we filled at the
+Once we have the IDT filled, we can load the **IDT Descriptor** we filled at the
 beginning of the function using the `lidt` assembly instruction. The IDT is
 loaded using the [`idt_load`](https://github.com/fs-os/fs-os/blob/0a5dea354e271b298a02f798de2d6d56a7a3fe68/src/kernel/idt.asm#L58-L68)
 assembly wrapper.
@@ -537,13 +541,14 @@ responsible for reading those tables and translating the virtual memory
 addresses to the corresponding physical address.
 
 Bellow, we will explain how these page tables and directories are loaded. We
-will actually load them to the **Translation Lookaside Buffer** (TLB). This is the
-buffer that the MMU will use when calculating the physical address of each
+will actually load them to the **Translation Lookaside Buffer** (TLB). This is
+the buffer that the MMU will use when calculating the physical address of each
 requested logical address.
 
 [Schematic of the operation of an MMU, uploaded to wikipedia by Andrew S. Tanenbaum](https://user-images.githubusercontent.com/29655971/268516893-a3e7afe0-4cb5-4ea7-a23c-65273aec8b65.png)
 
 For example, if we mapped the logical 4KiB page at `0x2000` to the physical address `0xCFF000`:
+
 ```c
 /* Create the table, and load it into the TLB */
 map_block(0x2000, 0xCFF000);
