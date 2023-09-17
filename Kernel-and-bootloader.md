@@ -577,17 +577,19 @@ ptr += 2;
 
 Okay, so how do we map the logical addresses to physical ones? As we said
 earlier, we are not mapping addresses specifically, we are mapping logical
-**Pages** to physical **Page Frames**. **Pages** are just blocks of logical memory.
-The size can be either 4KiB or 4MiB.  This can be changed by setting a specific
-bit in the page directory entry, and in our case we will use 4KiB pages.
+**Pages** to physical **Page Frames**:
+- **Pages** are just blocks of logical memory. The size can be either 4KiB or
+  4MiB. This can be changed by setting a specific bit in the page directory
+  entry, and in our case we will use 4KiB pages.
+- We can divide the physical memory in **Page Frames**. They are usually the
+  same size as logical pages, and we will use them for mapping the pages.
 
-<!--------->
+Basically, what we want to do is map a **logical 4KiB page** to a **physical
+4KiB-aligned page frame**.
 
-We can group the physical memory in page frames,
-usually the same size as logical pages. What we want to do is map a **logical
-4KiB page** to a **physical 4KiB-aligned memory location** (page frame).
+<!-- TODO: -->
 
-We map them using **page tables** and a **page directory**. The page directory
+We map them using **Page Tables** and a **Page Directory**. The page directory
 is a 1024 entry array of `uint32_t`, and each entry of the page directory
 contains the address of a page table and some flags. The page table is a 1024
 entry array of `uint32_t` as well, but instead the entries contain the address
