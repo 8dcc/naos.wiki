@@ -544,7 +544,7 @@ will actually load them to the **Translation Lookaside Buffer** (TLB). This is
 the buffer that the MMU will use when calculating the physical address of each
 requested logical address.
 
-[Schematic of the operation of an MMU, uploaded to wikipedia by Andrew S. Tanenbaum](https://user-images.githubusercontent.com/29655971/268516893-a3e7afe0-4cb5-4ea7-a23c-65273aec8b65.png)
+![Schematic of the operation of an MMU, uploaded to wikipedia by Andrew S. Tanenbaum](https://user-images.githubusercontent.com/29655971/268516893-a3e7afe0-4cb5-4ea7-a23c-65273aec8b65.png)
 
 For example, if we mapped the logical 4KiB page at `0x2000` to the physical address `0xCFF000`:
 
