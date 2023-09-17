@@ -244,6 +244,7 @@ Once we call `kernel_main` from [src/kernel/boot.asm](https://github.com/fs-os/f
 we will enter the [main kernel function](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/kernel.c#L167-L172).
 
 ### IDT
+
 The first thing we have to do from the `kernel_main` function is set up the
 *Interrupt Descriptor Table* (IDT). The IDT is a table with a similar structure
 as the [GDT](#gdt). The IDT, however, contains information about [interrupts](https://wiki.osdev.org/Interrupts)
@@ -486,52 +487,84 @@ After loading the IDT, we also use the [`sti`](https://github.com/fs-os/fs-os/bl
 assembly instruction to enable the interrupts.
 
 ### Paging
-Now that we loaded the IDT, we can detect and use interrupts. The next thing
-`kernel_main` does, is enable [paging](https://wiki.osdev.org/Paging). First, an
-explanation:
 
-Paging is a system that allows us to use logical memory by using the [MMU](https://wiki.osdev.org/Memory_Management_Unit)
-(Memory Management Unit). When using paging, we talk about 2 types of memory:
+Once we are able to handle exceptions and interrupts, the next thing
+`kernel_main` does is enable [paging](https://wiki.osdev.org/Paging).
+
+First of all, what is paging? According to *Vol. 3, Chapter 4*:
+
+> Paging is the process of translating linear addresses so that they can be used
+> to access memory or I/O devices. Paging **translates each linear address to a
+> physical address**. [...]
+
+It is a system that allows us to use **logical memory** (linear addresses) by
+using the [**Memory Management Unit**](https://wiki.osdev.org/Memory_Management_Unit)
+(MMU) to translate them into physical addresses.  For more information on the
+MMU, see [wikipedia](https://en.wikipedia.org/wiki/Memory_management_unit).
+
+<!-- TODO: Intel manual references for MMU and TLB (bellow) -->
+
+#### Logical and physical memory
+
+When using paging, we talk about 2 types of memory:
 - [**Physical memory**](https://wiki.osdev.org/Memory_Management#Physical_Address_Space):
-  Uses the real locations of items in RAM. We would use physical addresses if we
-  didn't enable paging.
+  Uses the real addresses of each element in RAM. If we didn't enable paging, we
+  would use physical addresses directly.
 - [**Logical memory**](https://en.wikipedia.org/wiki/Logical_address): Address
   space at which an item appears to reside from the perspective of a process.
-  Sometimes called virtual memory (although it refers to pages that are swapped
-  to disk).
+  Sometimes called virtual memory (although (*afaik*) that term technically
+  refers to pages that are swapped to disk).
+  <!-- AFAIK, make an issue if this is incorrect -->
 
-With logical memory, we can **map** specific addresses (actually blocks of
-memory called **pages**) to physical addresses (which need to be aligned, and
-are called **page frames**). The MMU is responsible for using those tables
-(once we enable paging), and translating those addresses. When we load our
-filled page directory (see bellow), we will load it to the TLB (Translation
-lookaside buffer), which is what the MMU uses to know what logical addresses
-correspond to real physical addresses.
+When using paging, we can map regions of memory (called **Pages**) to physical
+addresses, using a **Page Directory**. Those physical addresses need to be
+aligned, and are called **Page Frames**. Once we enable paging, the MMU is
+responsible for reading those tables and translating the virtual memory
+addresses to the corresponding physical address.
 
-For example, we could map 2 blocks like this:
+Bellow, we will explain how these page tables and directories are loaded. We
+will actually load them to the **Translation Lookaside Buffer** (TLB). This is the
+buffer that the MMU will use when calculating the physical address of each
+requested logical address.
+
+[Schematic of the operation of an MMU, uploaded to wikipedia by Andrew S. Tanenbaum](https://user-images.githubusercontent.com/29655971/268516893-a3e7afe0-4cb5-4ea7-a23c-65273aec8b65.png)
+
+For example, if we mapped the logical 4KiB page at `0x2000` to the physical address `0xCFF000`:
 ```c
-/* Both logical (1) and physical (2) addresses are page-aligned (4096). When
- * mapping and loading our tables, we will write to the TLB */
+/* Create the table, and load it into the TLB */
 map_block(0x2000, 0xCFF000);
 
-/* Tell the MMU to use the mapped address */
+/* Tell the MMU to use the mapped addresses */
 enable_paging();
+```
 
-/* We are writing to logical memory 0x2000, but in the physical memory we are
- * writing to 0xCFF000 */
-uint32_t* ptr = 0x2000;
+> **Note**  
+> Both logical and physical addresses need to be page-aligned. In this case to
+> 4KiB (4096).
+
+When using the following addresses, the MMU will translate them to the mapped physical memory.
+
+```c
+/* Writing to logical memory 0x2000, MMU translates to physical 0xCFF000 */
+int* ptr = (int*)0x2000;
 *ptr = 1337;
 
-/* We map pages of 4096 bytes, see bellow. "ptr" now points to 0x2008 logical
- * but 0xCFF008 physical */
+/* Writing to logical memory 0x2008, MMU translates to physical 0xCFF008 */
 ptr += 2;
 *ptr = 1234;
 ```
-Okay, so how do we actually map the logical addresses to physical ones? First
-of all we are not mapping addresses specifically, we are mapping logical
-**pages** to physical **page frames**. **Pages** are just blocks of logical
-memory of 4KiB (what we use) or 4MiB (can be set with a specific bit in the
-page directory entry). We can group the physical memory in **page frames**,
+
+#### Mapping pages
+
+Okay, so how do we map the logical addresses to physical ones? As we said
+earlier, we are not mapping addresses specifically, we are mapping logical
+**Pages** to physical **Page Frames**. **Pages** are just blocks of logical memory.
+The size can be either 4KiB or 4MiB.  This can be changed by setting a specific
+bit in the page directory entry, and in our case we will use 4KiB pages.
+
+<!--------->
+
+We can group the physical memory in page frames,
 usually the same size as logical pages. What we want to do is map a **logical
 4KiB page** to a **physical 4KiB-aligned memory location** (page frame).
 
