@@ -515,10 +515,9 @@ First of all, what is paging? According to *Vol. 3, Chapter 4*:
 > to access memory or I/O devices. Paging **translates each linear address to a
 > physical address**. [...]
 
-It is a system that allows us to use **logical memory** (linear addresses) by
-using the [**Memory Management Unit**](https://wiki.osdev.org/Memory_Management_Unit)
-(MMU) to translate them into physical addresses.  For more information on the
-MMU, see [wikipedia](https://en.wikipedia.org/wiki/Memory_management_unit).
+It is a system that allows us to use **logical addresses** (also called linear
+or virtual) by using the [**Memory Management Unit**](https://wiki.osdev.org/Memory_Management_Unit) (MMU) to translate them
+into **physical addresses**.  For more information on the MMU, see [wikipedia](https://en.wikipedia.org/wiki/Memory_management_unit).
 
 <!-- TODO: Intel manual references for MMU and TLB (bellow) -->
 
