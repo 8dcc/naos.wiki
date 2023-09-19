@@ -621,17 +621,17 @@ page frame** plus some other flags. This is the rough structure:
 
 Visual C example (not 100% accurate, missing the flags):
 
-```c
+```c++
 #define PD_SIZE 1024
 #define PT_SIZE 1024
 
-page_dir[PD_SIZE] = {
+uint32_t page_dir[PD_SIZE] = {
     &page_table_0[0],
     &page_table_1[0],
     /* ... */
 };
 
-page_table_0[PT_SIZE] = {
+uint32_t page_table_0[PT_SIZE] = {
     phys_addr_0,
     phys_addr_1,
     /* ... */
