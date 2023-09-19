@@ -576,7 +576,7 @@ ptr += 2;
 
 Okay, so how do we map the logical addresses to physical ones? As we said
 earlier, we are not mapping addresses specifically, we are mapping logical
-**Pages** to physical **Page Frames**:
+**Pages** to physical **Page Frames** (See **Vol. 3, Chapter 4.2**):
 - **Pages** are just blocks of logical memory. The size can be either 4KiB or
   4MiB. This can be changed by setting a specific bit in the page directory
   entry, and in our case we will use 4KiB pages.
@@ -586,63 +586,65 @@ earlier, we are not mapping addresses specifically, we are mapping logical
 Basically, what we want to do is map a **logical 4KiB page** to a **physical
 4KiB-aligned page frame**.
 
-<!-- TODO: -->
-
 We map them using **Page Tables** and a **Page Directory**. The page directory
-is a 1024 entry array of `uint32_t`, and each entry of the page directory
-contains the address of a page table and some flags. The page table is a 1024
-entry array of `uint32_t` as well, but instead the entries contain the address
-of a physical page frame and some flags. This is the rough structure:
+is an array of 1024 entries. Each entry is 32 bits in size, and it contains the
+**address of a page table** plus some flags. The page table is another array of
+1024 entries. In the page table, the entries contain the **address of a physical
+page frame** plus some other flags. This is the rough structure:
+
 ```texinfo
-(Page directory)
+ (Page directory, each entry is 32 bits)
 +-----------+-----------+-----------+-----
-| 0xCCD5000 | 0xCCD5400 | 0xCCD5800 | ...
+| 0xCCDD000 | 0xCCDD004 | 0xCCDD008 | ...
 +-----------+-----------+-----------+-----
       |
-      v (PD entry)
-+---------------------------------------+----------------------+
-| Bits 12..31 of the page table address | Bits 11..0 are flags |
-+---------------------------------------+----------------------+
+      |       (PD entry structure)
+      |      +---------------------------------------+----------------------+
+      |------| Bits 12..31 of the page table address | Bits 11..0 are flags |
+      |      +---------------------------------------+----------------------+
       |
-      v (Page table - 0xCCD5000 is just an example, it would be &first_page_table[0])
+      v (Page table, one per PD entry)
 +-----------+-----------+-----------+-----
-| 0xC000000 | 0x0002000 | 0xFFD3000 | ...
+| 0xDDFF000 | 0xDDFF004 | 0xDDFF008 | ...
 +-----------+-----------+-----------+-----
-      |           |
-      |           |---> 0x0002000: Second page frame (PD 0 and PT 1) of 4KiB.
       |
-      |---> 0x0001000: First page frame (PD 0 and PT 0) of 4KiB.
-      |
-      v (PT entry)
-+----------------------------------------+----------------------+
-| Bits 12..31 of the physical page frame | Bits 11..0 are flags |
-+----------------------------------------+----------------------+
+      |       (PT entry structure)
+      |      +----------------------------------------+----------------------+
+      |------| Bits 12..31 of the physical page frame | Bits 11..0 are flags |
+      |      +----------------------------------------+----------------------+
       |
       v (Page frame - Physical 4KiB-aligned location)
-----+-----------+-----------+-----
-... | 0xC000000 | 0xC000001 | ...
-----+-----------+-----------+-----
+----+-----------+-----
+... | 0xC000000 | ...
+----+-----------+-----
 ```
 
-Visual C example (not accurate since the page directory does not contain page
-tables, but their **address**):
+Visual C example (not 100% accurate, missing the flags):
+
 ```c
 #define PD_SIZE 1024
 #define PT_SIZE 1024
 
-page_dir[PD_SIZE][PT_SIZE] = {
-    {   /* First page table */
-        0xC000000,
-        0x0002000,
-        0xFFD3000,
-        /* ... */
-    },
-    {
-        /* ... */
-    },
+page_dir[PD_SIZE] = {
+    &page_table_0[0],
+    &page_table_1[0],
     /* ... */
 };
+
+page_table_0[PT_SIZE] = {
+    phys_addr_0,
+    phys_addr_1,
+    /* ... */
+};
+
+/* ... */
 ```
+
+And a diagram from **Vol. 3, Figure 4-13**:
+
+![Vol. 3, Figure 4-13](https://user-images.githubusercontent.com/29655971/269042139-23f5116b-0568-4d92-85a3-5cd4860fffb4.png)
+
+<!-- TODO -->
 
 After enabling paging in that example, writing to address `0x0001000` would
 write to physical memory `0xC000000`. We are mapping `0x0001000` because its
