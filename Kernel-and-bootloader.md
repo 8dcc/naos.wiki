@@ -644,54 +644,41 @@ And a diagram from **Vol. 3, Figure 4-13**:
 
 ![Vol. 3, Figure 4-13](https://user-images.githubusercontent.com/29655971/269042139-23f5116b-0568-4d92-85a3-5cd4860fffb4.png)
 
-<!-- TODO -->
+As I said earlier, we will be using **identity paging**, or `1:1` mapping. This
+means that we will map each logical address to the same physical address.
 
-After enabling paging in that example, writing to address `0x0001000` would
-write to physical memory `0xC000000`. We are mapping `0x0001000` because its
-the first page frame in the page directory (first page of the first page
-table), and they are 4 KiB in size. Writing to address `0x0002000` would write
-to physical memory `0x0002000` because we mapped it to its same location. This
-is called **identity mapping**, or 1:1 mapping (mapping a logical address to
-its physical address).
+Now that we know how paging works, let's have a look at the kernel. First,
+`kernel_main` calls [`paging_init`](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L68).
+The first thing this function does is [initialize the empty page directory](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L69-L72).
+The page directory and page tables are [defined](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L63-L66)
+in that same file. The `page_tables` array is two-dimensional because we need a
+page table for each entry in the page directory (1024 entries * 4096 bytes per
+page = 4MiB mapped per page table). Keep in mind that this 2d array **won't** be
+the final page directory, since it contains the **address** of the page tables.
 
-Now that we know how paging works, lets see it in our kernel. As we said,
-`kernel_main` calls [`paging_init`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L57-L59).
-The first thing this function does is [initialize the empty page directory](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L60-L69).
-The page directory is [defined](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L55)
-in that same file. Because we need more than 1 page table for the whole memory
-(1024 entries * 4096 bytes per page = 4MiB mapped per page table), we [declare](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L54)
-an array of 1024 page tables. Keep in mind that this 2d array **will not** be
-the final page directory, but will be used to grab the address of each page
-table inside it (for the final PD).
+We initialize the empty page directory as zeros, but the important part is
+**clearing the present bit**. By clearing all of them, and then setting them on
+the used pages, we ensure that the CPU will throw a page-fault exception if we
+try to access an un-mapped logical address. See *Vol. 3, Chapter 4.7*, *Vol. 3,
+Figure 4-12*.
 
-<!-- This might change in the future -->
-We now do a [1:1 mapping](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L71-L84)
-of the whole 4GiB memory, iterating [each page table](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L72)
-and [each table entry](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L73).
+We now do a [1:1 mapping](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L74-L87)
+of the whole 4GiB memory, iterating [each page table](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L75)
+and [each table entry](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L76).
 For each entry of the current page table, we map the same physical page frame
-as the logical address. To [get this address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L74-L78),
-we get the final page index that the TLB will use:
-```c
-/*
- * Where:
- *   - current_table_index is the current iteration in the page directory
- *   - table_size is the number of entries of the page table (1024)
- *   - current_page_index is the current iteration of the page table
- */
-uint32_t final_page_number = current_table_idx * table_size + current_page_idx;
-
-/* The logical address corresponding to the current page */
-uint32_t final_logical_address = final_page_number * page_size;
-```
-
-This is the logical address we are mapping, and we use that same logical address
-as physical address (identity mapping). We also add the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L41)
-and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L42)
-PT flags.
+as the logical address. To [get the physical address](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L79),
+corresponding to the entry we are mapping, we convert the two-dimensional index
+(`[i][j]`) to a one-dimensional index (`[i * w + j]`) and we multiply this 1d
+index by the page size: `(cur_table * TABLE_ENTRIES + cur_entry) * PAGE_SIZE`.
+After that, we set the flags we want for the entries. In our case **Present**
+and **Read/Write**.
 
 > **Note**  
 > Because the TLB only cares about 4KiB page frame addresses, it doesn't care
-> about bits `11..0`, which are used for flags.
+> about bits `0..11` for getting the physical addresses, so they are used for
+> flags.
+
+<!-- TODO -->
 
 When we are done filling the current table, we have just mapped 4 MiB of
 memory. We [write the address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L82-L83)
