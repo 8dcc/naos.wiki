@@ -738,6 +738,8 @@ with the 1d address of the page tables array. Then, we can [iterate](https://git
 from start to end while clearing all the `PAGETAB_READWRITE` bits from those
 entries.
 
+#### Loading the page directory and enabling paging
+
 Now that our Page Directory and Page Tables are ready, we can load it and enable
 paging. To do this, we use the [`paging_load`](https://github.com/fs-os/fs-os/blob/effe67a2b4e854f59f82fc307d065ed8d63fa1d7/src/kernel/paging.asm#L4-L15)
 and [`paging_enable`](https://github.com/fs-os/fs-os/blob/effe67a2b4e854f59f82fc307d065ed8d63fa1d7/src/kernel/paging.asm#L17-L32)
