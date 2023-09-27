@@ -647,6 +647,8 @@ And a diagram from **Vol. 3, Figure 4-13**:
 As I said earlier, we will be using **identity paging**, or `1:1` mapping. This
 means that we will map each logical address to the same physical address.
 
+#### Mapping from the code
+
 Now that we know how paging works, let's have a look at the kernel. First,
 `kernel_main` calls [`paging_init`](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L68).
 The first thing this function does is [initialize the empty page directory](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L69-L72).
@@ -657,10 +659,16 @@ page = 4MiB mapped per page table). Keep in mind that this 2d array **won't** be
 the final page directory, since it contains the **address** of the page tables.
 
 We initialize the empty page directory as zeros, but the important part is
-**clearing the present bit**. By clearing all of them, and then setting them on
+clearing the **Present Bit**. By clearing all of them, and then setting them on
 the used pages, we ensure that the CPU will throw a page-fault exception if we
 try to access an un-mapped logical address. See *Vol. 3, Chapter 4.7*, *Vol. 3,
 Figure 4-12*.
+
+The layout and flags of the Page Directory Entry and Page Table Entry is
+detailed in *Vol.  3, Figure 4-4* and *Vol. 3, Table 4-4*:
+
+![Vol. 3, Figure 4-4](https://user-images.githubusercontent.com/29655971/271066176-0901c6ba-3352-4456-bdb7-b4a978044408.png)
+![Vol. 3, Table 4-4](https://user-images.githubusercontent.com/29655971/271067917-571dd284-2f20-4936-b0a2-221b9de7e852.png)
 
 We now do a [1:1 mapping](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L74-L87)
 of the whole 4GiB memory, iterating [each page table](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L75)
@@ -671,45 +679,42 @@ corresponding to the entry we are mapping, we convert the two-dimensional index
 (`[i][j]`) to a one-dimensional index (`[i * w + j]`) and we multiply this 1d
 index by the page size: `(cur_table * TABLE_ENTRIES + cur_entry) * PAGE_SIZE`.
 After that, we set the flags we want for the entries. In our case **Present**
-and **Read/Write**.
+and **Read/Write**. We will be mapping 4 MiB of memory per page table. 
 
 > **Note**  
 > Because the TLB only cares about 4KiB page frame addresses, it doesn't care
 > about bits `0..11` for getting the physical addresses, so they are used for
 > flags.
 
-<!-- TODO -->
 
-When we are done filling the current table, we have just mapped 4 MiB of
-memory. We [write the address](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L82-L83)
-of the page table to the current page directory entry, with the [present](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L27)
-and [write](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L28)
-PD flags (Note that *PD* and *PT* flags are not the same, see [enums](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L26-L52)).
+After that, we [write the address](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L83-L86)
+of the page table to the current page directory entry, with the **Present** and
+**Read/Write** flags. Note that the bit numbers for these flags are not the same
+ones as the bits used in the page table entries. See the [enums](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L18-L51)
+for more information.
 
-Now we have mapped the full 4 GiB of ram (1024 directory entries * 1024 table
-entries * 4096 page size) using identity paging (each logical address is mapped
-to that same physical address) with the "present" and "write" flags. Before
-loading the page directory and enabling paging, we need to remove write
-permission for the read-only pages like the ones containing the `.rodata`
-section. The `.rodata` section contains all the string literals, which should
-be read-only. To get the page numbers that the `.rodata` section is using, we
-need the addresses of the start and end of this section. For that, we have put
+#### Removing write permissions from read-only sections
+
+Before loading the page directory and enabling paging, we need to remove the write
+permission for the read-only pages. For example, the `.rodata` section contains
+all the string literals, and should be read-only. 
+
+To get the page numbers that the `.rodata` section is using, we need the
+addresses of the start and end addresses of the section. For that, we have put
 some symbols in our [linker script](https://github.com/fs-os/fs-os/wiki/Compiling#linker-script),
-which we [declared as `extern`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L16-L24)
+which we [declared as `extern`](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L53-L61)
 in this same source file. These symbols **will not** contain the address of the
-sections, but will instead "**be placed**" in those locations, so we can get
-their address by simply doing `&symbol`. Once we get the address, we [shift it
-12 bits](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L86-L87)
-(same as dividing by 4096, the page size) to get the global page index (page
-number: PD entry 2, PT entry 4 -> 2052).
+sections, but will instead "**be placed**" at those locations. We can get their
+address by simply doing `&symbol`. Once we get the address, we [shift it 12 bits](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L89-L90),
+which is the same as dividing by 4096 (the page size), to get the page number of
+the start and end of the section.
 
-We also get the global page index of the end symbol, but subtract one because
-the end symbol of a section is the same as the start symbol of the next one:
+Note that we will subtract one from the end index, because it actually points to
+the **start of the next section**:
+
 ```texinfo
-             |--- section_a_end
-             |--- section_b_start
-             |
-             | (same location)
+             |--- a_end
+             |--- b_start (same location as a_end)
              |
              v
 -------------+-------------         -------------+-------------
@@ -718,32 +723,38 @@ the end symbol of a section is the same as the start symbol of the next one:
 
              |                                   |
              +-----------------------------------+
-             (page starting at section_b_start AND section_a_end)
+             (pages used by Section B)
 
-(We want to remove write to the last page of section A, not the first of section B...)
 ```
 
-Once we have the global indexes of the start and end pages, we can [iterate](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging.c#L93-L96)
-from start to end, removing all the "write" bits from the flags of those
+> **Note**  
+> We want to remove write permissions to the last page of Section A, not the
+> first page of Section B.
+
+Note that these two indexes are the **raw one-dimensional indexes** of our
+two-dimensional page table array. Before clearing the writable flags of the
+pages we want, we [create a local pointer](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L96-L97)
+with the 1d address of the page tables array. Then, we can [iterate](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L99-L102)
+from start to end while clearing all the `PAGETAB_READWRITE` bits from those
 entries.
 
-Now that we have our page directory loaded with all the addresses of the page
-tables, we can load it and enable paging. We do this using the
-[`load_page_dir`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L6-L7)
-and [`enable_paging`](https://github.com/fs-os/fs-os/blob/4ede61d8fd66eb835cb9f5ca6c654f5a5b63954d/src/kernel/paging_asm.asm#L18-L19)
-assembly functions, defined in `src/kernel/paging_asm.asm`.
+Now that our Page Directory and Page Tables are ready, we can load it and enable
+paging. To do this, we use the [`paging_load`](https://github.com/fs-os/fs-os/blob/effe67a2b4e854f59f82fc307d065ed8d63fa1d7/src/kernel/paging.asm#L4-L15)
+and [`paging_enable`](https://github.com/fs-os/fs-os/blob/effe67a2b4e854f59f82fc307d065ed8d63fa1d7/src/kernel/paging.asm#L17-L32)
+assembly functions, defined in [`src/kernel/paging.asm`](https://github.com/fs-os/fs-os/blob/main/src/kernel/paging.asm).
 
-`load_page_dir` simply moves the first argument (pointer to the page directory,
-`[esp + 8]` after `push ebp`) to the [`cr3` register](https://en.wikipedia.org/wiki/Control_register#CR3).
-`enable_paging` sets the following bits to '1' in the [`cr0` register](https://en.wikipedia.org/wiki/Control_register#CR0):
-- `31`: Enable paging
-- `16`: Write protect. When set, the CPU can't write to read-only pages when
-  privilege level is 0.
-- `01`: Protected mode. We are in protected mode, but we still set it just to
-  note that it is necessary for paging.
+The `paging_load` function simply moves the first argument (address of the page
+directory) to the `CR3` register. See *Vol. 3, Chapter 4.1*.
 
-With the page directory loaded and paging enabled, we can now use logical
-memory just like we would do normally, and the MMU will translate it.
+The `paging_enable` function sets the following bits in the `CR0` register (See *Vol. 3, Chapter 2.5*):
+- `CR0.PG`: Bit 31. Enable paging.
+- `CR0.WP`: Bit 16. Write protect. When set, the CPU can't write to read-only
+  pages when privilege level is 0.
+- `CR0.PE`: Bit 0. Enable protection. We are already in protected mode, but we
+  still set it just to note that it is necessary for paging.
+
+With the Page Directory loaded and paging enabled, we can now use logical memory
+just like we would do normally, and the MMU will translate it.
 
 ## Heap
 
