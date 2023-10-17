@@ -760,36 +760,31 @@ just like we would do normally, and the MMU will translate it.
 
 ## Heap
 
-Once we load the IDT and we have paging enabled, `kernel_main` calls
-[`heap_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L9-L10),
+The next thing `kernel_main` does is call [`heap_init`](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/heap.c#L15),
 which initializes the memory region used for allocating memory. The allocation
-system is pretty simple: We have a memory area ([50MiB](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L8))
+system is pretty simple: We have a fixed-size memory area ([50MiB](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/include/kernel/heap.h#L10))
 that is meant for runtime allocation. This memory area ([heap](https://en.wikipedia.org/wiki/Memory_management#HEAP))
 is divided into **blocks** of memory that each program requests. To separate
-these blocks, we use a [8 byte aligned](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L25-L28)
-**header** struct that stores some information about the current block and the
-next one.
-
-> **Note**  
-> When we talk about headers we are talking about the [`Block`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L10-L16)
-> struct.
+these blocks, we will use the [`Block`](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/include/kernel/heap.h#L21-L26)
+struct. It will act as a **header**, and it will store some information about
+his corresponding memory block.
 
 The structure of the header is the following:
-- `header.ptr`: The address of the actual block of memory we can use. Should be
-  the address of the header plus the size of the header.
-- `header.next`: The address of the next header. Null if it's the last block.
-- `header.sz`: Size of the actual block of memory we can use. Keep in mind that
-  because the headers are 8byte-aligned, if a program requests 100 bytes of
-  data, 104 will be allocated.
-- `header.free`: Byte storing if the block is being used or if it can be used
-  for allocation. Should be replaced by a "flags" byte if we need to check
-  anything else from each bit.
+- `Block.next`: Pointer to the next header in the linked list. NULL means that
+  this is the last header.
+- `Block.prev`: Pointer to the previous header in the linked list. NULL means
+  that this is the first header.
+- `Block.sz`: Size of the memory block in bytes. The size of the header is not
+  included in this size.
+- `Block.free`: Boolean indicating if the current block is being used or not.
 
-All this `heap_init` function does, is create a block header at the start of
-our heap ([10MiB mark](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/heap.h#L7))
-with a pointer to the block (Header address + size of header), a null pointer
-as `next` member because it's the last block, a block size of all the remaining
-heap after the header (Size of heap - size of header) and marked as free.
+All this `heap_init` function does, is [create the initial Block header](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/heap.c#L18-L23)
+at the start of our heap ([10MiB mark](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/include/kernel/heap.h#L9))
+with NULL as `.next` and `.prev` members because it's the first and last block,
+with the full heap size minus the size of the current block as `.sz` member, and
+marked as free.
+
+<!-- TODO -->
 
 Once we want to allocate memory at runtime, we can simply call [`heap_alloc`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L23-L24)
 (libk's [`malloc`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdlib.c#L124-L126)
