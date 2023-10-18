@@ -760,12 +760,15 @@ just like we would do normally, and the MMU will translate it.
 
 ## Heap
 
-The next thing `kernel_main` does is call [`heap_init`](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/heap.c#L15),
-which initializes the memory region used for allocating memory. The allocation
-system is pretty simple: We have a fixed-size memory area ([50MiB](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/include/kernel/heap.h#L10))
-that is meant for runtime allocation. This memory area ([heap](https://en.wikipedia.org/wiki/Memory_management#HEAP))
-is divided into **blocks** of memory that each program requests. To separate
-these blocks, we will use the [`Block`](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/include/kernel/heap.h#L21-L26)
+The heap (See [link](https://en.wikipedia.org/wiki/Heap_memory), [link](https://en.wikipedia.org/wiki/C_dynamic_memory_allocation#Heap-based)
+and [link](https://en.wikipedia.org/wiki/Sbrk)) is simply a block of unused
+memory reserved for runtime allocations. When a program needs some arbitrary
+amount of memory at runtime, it asks for it and the kernel will return it from
+this memory pool. In our case, we have a fixed-size memory area of [50MiB](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/include/kernel/heap.h#L10).
+
+In our case, this memory area will be divided into **blocks** of memory
+depending on what each task requests. To separate these blocks, we will use the
+[`Block`](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/include/kernel/heap.h#L21-L26)
 struct. It will act as a **header**, and it will store some information about
 his corresponding memory block.
 
@@ -778,11 +781,17 @@ The structure of the header is the following:
   included in this size.
 - `Block.free`: Boolean indicating if the current block is being used or not.
 
-All this `heap_init` function does, is [create the initial Block header](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/heap.c#L18-L23)
+#### Initializing the heap
+
+We call [`heap_init`](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/heap.c#L15),
+from `kernel_main`. First, it [initializes the heap](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L16)
+to zeros. Then it [creates the initial Block header](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L18-L23)
 at the start of our heap ([10MiB mark](https://github.com/fs-os/fs-os/blob/7096c3a8ad04f438713bcea9cc797744003077fd/src/kernel/include/kernel/heap.h#L9))
 with NULL as `.next` and `.prev` members because it's the first and last block,
 with the full heap size minus the size of the current block as `.sz` member, and
 marked as free.
+
+#### Allocating memory
 
 Once we want to allocate memory at runtime, we can simply call [`heap_alloc`](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L24)
 (libk's [`malloc`](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/libk/stdlib.c#L125-L128)
@@ -824,6 +833,8 @@ returned address. Let's go over this function step by step:
 
 If it reaches the end of the linked list (`.next` is NULL) and there has been no
 valid block, it dumps the block list and panics.
+
+#### Freeing memory
 
 <!-- TODO -->
 
