@@ -836,23 +836,29 @@ valid block, it dumps the block list and panics.
 
 #### Freeing memory
 
-<!-- TODO -->
-
 Once the program is done using the memory block it just allocated, it needs to
 **free** that block by calling the [`heap_free`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L71-L72)
 function (libk's [`free`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdlib.c#L142-L143)
 is just a wrapper for `heap_free`). All this function does is:
-1. Get the header pointer by subtracting the size of the header to the address
-   of the block we want to free.
-2. If the next block is free, merge it with the next one (so we don't end up
-   with 2 small free blocks instead of 1 big one) by:
-    - Adding the size of the next block plus the size of the header to the
-      current header's size.
-    - Replacing the current `next` pointer with the next header's `next`
-      pointer (basically make the current header point to 2 ahead).
-3. Mark the current block as free.
-4. If the current block we just freed is bigger than the one that the block
-   cursor is pointing to, make the block cursor point to this header instead.
+
+1. [Get the header pointer](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L107)
+   by subtracting the size of the Block header struct from the address of the
+   block we want to free.
+2. If the next block is free, [merge it with the next one](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L109-L128).
+   We do this to avoid fragmentation (ending up with 2 small free blocks instead
+   of 1 big one). The merge process is the following:
+    - [Add the size](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L112)
+      of the next block plus the size of a Block header to the current header's
+      size.
+    - If the [next block has another one next](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L124)
+      to it, [change that header's `.prev`](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L125)
+      to the current header.
+    - [Replace the current `.next`](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L127)
+      pointer with the `.next` pointer of the next header.
+3. Repeat the previous step with [`.prev` instead](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L130-L156).
+   Keep in mind that we need to [update the current pointer](https://github.com/fs-os/fs-os/blob/8033957bcd9cddb86844b5c2de97c946fb6e028a/src/kernel/heap.c#L150-L151)
+   variable (`blk`) since the header will be the previous one.
+4. Mark the current block as free.
 
 Inside `src/kernel/heap.c`, you can also find some functions to print all the
 header information in case something unexpected happens and we need to debug.
