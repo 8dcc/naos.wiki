@@ -784,42 +784,48 @@ with NULL as `.next` and `.prev` members because it's the first and last block,
 with the full heap size minus the size of the current block as `.sz` member, and
 marked as free.
 
+Once we want to allocate memory at runtime, we can simply call [`heap_alloc`](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L24)
+(libk's [`malloc`](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/libk/stdlib.c#L125-L128)
+is just a wrapper for `heap_alloc`). Keep in mind that, unlike `malloc`, this
+function takes an extra `align` parameter for specifying the alignment of the
+returned address. Let's go over this function step by step:
+
+1. This function iterates the block header linked list starting from the start
+   ([`first_block`](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L13))
+   to the end ([`.next` is NULL](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L32-L33)).
+2. It checks if it's a [valid block](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L29)
+   for allocating. That is, a free block with enough size for a new Block header
+   and the requested block itself.
+3. Once it has found a valid block, it checks if we need to add a [padding](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L38-L40)
+   to the previous block for aligning the current one to the requested value
+   (`align` parameter).
+4. If [we are not aligned](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L41-L69),
+   we will:
+    - Calculate the [missing padding](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L42-L43)
+      we need.
+    - Check if our block will have [enough size](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L45-L48)
+      after moving the header.
+    - [Shift the current block header](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L50-L54)
+      to add the padding.
+    - Update the [size of the current block](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L56-L57)
+      because we moved the header (that's why we checked earlier).
+    - Add the padding to the size of the previous block and [update the previous block header](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L59-L64)
+      since we moved the header.
+    - Update the [next block header](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L66-L68)
+      to reflect the same change.
+5. We calculate the [new block header](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L71-L74)
+   after the size we are allocating.
+6. We initialize it by [adding it to the linked list](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L76-L82)
+   as a free block with the remaining size.
+7. We [update the values of the current block](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L84-L87)
+   used for allocation, and we set it as non-free.
+8. Finally, we [return a pointer](https://github.com/fs-os/fs-os/blob/08cb8b3e912a01d9a2055f25f9c296897fb23676/src/kernel/heap.c#L89-L91)
+   to the memory block (not the block header).
+
+If it reaches the end of the linked list (`.next` is NULL) and there has been no
+valid block, it dumps the block list and panics.
+
 <!-- TODO -->
-
-Once we want to allocate memory at runtime, we can simply call [`heap_alloc`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L23-L24)
-(libk's [`malloc`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdlib.c#L124-L126)
-is just a wrapper for `heap_alloc`). What this function does is:
-1. Align the allocation size to 8 bytes so all headers are in the right place.
-2. Traverse the block list from the [current block cursor](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L7)
-   (which is just a pointer to the last used header) until we find a valid block
-   (free block with enough space).
-3. Once we found a valid block, we will need to create a new block header since
-   we are "splitting" the free block. The new block address will be the current
-   block pointer + the 8byte-aligned size we want to allocate.
-4. In that address, write the new block header:
-    - The **block pointer** will be the header address + the size of the
-      header.
-    - The **next** address of the new header will be the old header's **next**
-      member.
-    - The **size** of the new block will be the old free size minus the size we
-      allocated minus the size of the header we are creating.
-    - The **free** byte will be 1, since we are just "shrinking" the old free
-      block.
-5. After writing the new header, we update the block cursor so it points to the
-   new free header we just created.
-6. We update the old header:
-    - The **next** address of the old header will be the address of the new
-      header we just created.
-    - The **size** of the block will be the 8byte-aligned size we just
-      allocated.
-    - The **free** byte is set to 0, since the block is now being used.
-7. We return a pointer to the block (not the header).
-
-If the block is not valid, go to the next one by replacing the current header
-pointer to the `next` member of the current header. Once we reach the end of
-the block list, go back to the beginning until we reach the block cursor again
-(looped the whole list). If we could not find a valid block after checking all
-of them, panic.
 
 Once the program is done using the memory block it just allocated, it needs to
 **free** that block by calling the [`heap_free`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/heap.c#L71-L72)
