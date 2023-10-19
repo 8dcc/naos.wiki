@@ -903,8 +903,8 @@ pointer to `0xB8000`, and [clear the text buffer](https://github.com/fs-os/fs-os
 After this, we can use other functions line [`vga_putchar`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L54)
 and [`vga_print`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L84)
 for printing characters to the VGA console. When printing special characters
-like `'\n'`, we need to increase the Y position and reset the X position to 0,
-and if the Y position can't be increased, [scroll/shift the console rows](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L42)).
+like `'\n'`, we need to reset the X position to 0, increase the Y position and,
+if the Y position can't be increased, [scroll/shift the console rows](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L42)).
 
 Before adding our own [framebuffer console](framebuffer-console), libk's
 [`putchar`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/libk/stdio.c#L569)
