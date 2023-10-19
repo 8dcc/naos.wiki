@@ -76,10 +76,11 @@ If it's supported, we enable it by:
 5. Set `CR4.OSXMMEXCPT[bit 10]`. See *Vol. 3, Chapter 2.5* and *Vol. 1, Chapter
    14.10*.
    
->**Note**  
->You can skip this step by setting `SSE_SUPPORT=false` in [config.mk](https://github.com/fs-os/fs-os/blob/main/config.mk).
->This is experimental and only disables basic parts of the code/compilation
->method.
+> **Note**  
+> You can skip this step by setting `SSE_SUPPORT=false` in [config.mk](https://github.com/fs-os/fs-os/blob/main/config.mk).
+>
+> This is experimental and only disables basic parts of the code/compilation
+> method.
 
 If the program is compiled with the `DEBUG` macro defined, it also checks if
 the [**Model-Specific Register** (MSR) is supported](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L169-L191)
@@ -92,12 +93,12 @@ Figure 3-8*. For more information on our use of MSR, see *Vol. 3, Chapter
 17.4.1* and *Vol. 2, description of WRMSR instruction*. For more information
 on the TSC, see *Vol. 3, Chapter 17.17*.
 
->**Note**  
->The EFLAGS.TF (Trap Flag) and the MSR.BTF (single-step on branches) flag are
->currently only used in [`asm_enable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L81-L111)
->and [`asm_disable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L113-L136).
->Currently (10/09/2023) this functions are not usable because the `exc_debug`
->ISR would debug itself when returning. See [IDT](#IDT) bellow for more info.
+> **Note**  
+> The EFLAGS.TF (Trap Flag) and the MSR.BTF (single-step on branches) flag are
+> currently only used in [`asm_enable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L81-L111)
+> and [`asm_disable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L113-L136).
+> Currently (10/09/2023) this functions are not usable because the `exc_debug`
+> ISR would debug itself when returning. See [IDT](#IDT) bellow for more info.
 
 If the SSE checks or the debug checks fail, a `extern` boolean (declared in
 [`src/kernel/kernel.c`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/kernel.c#L152-L165))
@@ -686,7 +687,6 @@ and **Read/Write**. We will be mapping 4 MiB of memory per page table.
 > about bits `0..11` for getting the physical addresses, so they are used for
 > flags.
 
-
 After that, we [write the address](https://github.com/fs-os/fs-os/blob/8af0e8b0e99fd5809394ca1505a967ad5972c209/src/kernel/paging.c#L83-L86)
 of the page table to the current page directory entry, with the **Present** and
 **Read/Write** flags. Note that the bit numbers for these flags are not the same
@@ -865,22 +865,19 @@ header information in case something unexpected happens and we need to debug.
 
 ## VGA
 
-After initializing the heap so we can use dynamic allocation at runtime, we
-initialize the VGA console by calling the [`term_init`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L13-L14)
-function. **The VGA console is currently unused** (only used to print an error
-if the framebuffer is not supported) because we instead use our own [framebuffer](#framebuffer)
-console. This `term_init` function just initializes some [global VGA variables](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L8-L11)
-like `term_y` and `term_x`, used for the current character position; `term_col`
-which contains the foreground [VGA color](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L8-L25)
-(in the [last 4 bits](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L37-L48))
-and the background color (in the first 4 bits); and `term_buff`, which is a
-pointer to the VGA console address ([`0xB8000`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L27)).
+> **Note:**  
+> The VGA console is currently only used to print an error if the
+> [framebuffer](#framebuffer) mode is incorrect.
+>
+> We use our own [framebuffer console](#framebuffer-console) instead.
 
-Each element of this VGA console is 16 bits, and contains the VGA color in 8 bit
-format, and the 8 bits of the character itself:
+The VGA text buffer is an array of 80x25 VGA entries located at [`0xB8000`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/include/kernel/vga.h#L31-L35).
+Each of these entries is 16 bits, and contains the foreground color, background
+color and character. It has the following structure:
+
 ```
-Foreground (0-15):   0b0000XXXX
 Background (0-15):   0bXXXX0000
+Foreground (0-15):   0b0000XXXX
                      ----------
 Final 8-bit color:   0bBBBBFFFF
 Character ('A', 65): 0b0000000001000001
@@ -891,22 +888,30 @@ Final VGA entry:     0bBBBBFFFFCCCCCCCC
 Where:
   - `B` are the bits of the background color.
   - `F` are the bits of the foreground color.
-  - `C` are the bits of the character we want in that position.
+  - `C` are the bits of the character we want in that entry.
 
-This `term_init` function also fills the array with spaces using the
-[`vga_entry`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/include/kernel/vga.h#L50-L51)
-inline function.
+The [`vga_entry_color` and `vga_entry`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/include/kernel/vga.h#L44-L63)
+inline functions will be used to create these entries.
 
-After this we can use other functions line [`term_putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L58-L59)
-for printing chars to the screen. Because (unlike in the framebuffer console) we
-don't control how the character is displayed, we can't write newlines to the VGA
-array directly. We instead need to increase the Y position and set the X
-position to 0 (and in case we are out of bounds, [shift/scroll the console rows](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/kernel/vga.c#L45-L46)).
+To initialize all the VGA variables, `kernel_main` calls [`vga_init`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L16).
+All this function does is initialize the [`term_y` and `term_x`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L5-L6)
+static variables to 0, set the default [foreground and background colors](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L19),
+initialize the [`term_buf`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L21-L22)
+pointer to `0xB8000`, and [clear the text buffer](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L24-L27).
 
-Before adding the framebuffer console, libk's [`putchar`](https://github.com/fs-os/fs-os/blob/d3aa9ac165e964b9d33a21a65182d8586a79c2d8/src/libk/stdio.c#L270-L271)
-was a wrapper for `term_putchar`.
+After this, we can use other functions line [`vga_putchar`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L54)
+and [`vga_print`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L84)
+for printing characters to the VGA console. When printing special characters
+like `'\n'`, we need to increase the Y position and reset the X position to 0,
+and if the Y position can't be increased, [scroll/shift the console rows](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/vga.c#L42)).
+
+Before adding our own [framebuffer console](framebuffer-console), libk's
+[`putchar`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/libk/stdio.c#L569)
+was a wrapper for `vga_putchar`.
 
 ## Framebuffer
+
+<!-- TODO -->
 
 The `kernel_main` function only uses the VGA console for printing a message
 once it starts, and for printing an error message if the framebuffer is not
