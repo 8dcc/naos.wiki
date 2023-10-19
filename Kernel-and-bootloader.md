@@ -871,7 +871,8 @@ header information in case something unexpected happens and we need to debug.
 >
 > We use our own [framebuffer console](#framebuffer-console) instead.
 
-The VGA text buffer is an array of 80x25 VGA entries located at [`0xB8000`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/include/kernel/vga.h#L31-L35).
+The [VGA text buffer](https://en.wikipedia.org/wiki/VGA_text_mode) is an array
+of 80x25 VGA entries located at [`0xB8000`](https://github.com/fs-os/fs-os/blob/a878c161835d4907d3cc500d37420dc408baa95c/src/kernel/include/kernel/vga.h#L31-L35).
 Each of these entries is 16 bits, and contains the foreground color, background
 color and character. It has the following structure:
 
