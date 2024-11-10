@@ -1,3 +1,5 @@
+<!-- TODO: Migrate wiki to Org-mode using `pandoc' -->
+
 # Bootloader
 This project uses the [limine](https://github.com/limine-bootloader/limine)
 bootloader and the [multiboot 1 protocol](https://www.gnu.org/software/grub/manual/multiboot/html_node/Specification.html#Specification).
