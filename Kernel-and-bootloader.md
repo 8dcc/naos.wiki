@@ -63,7 +63,7 @@ This `0x37F` is the same value that will be used later when creating a new task
 context (See [multitasking](#multitasking)). For more information on the FPU,
 see *Vol. 1, Chapter 8*.
 
-After that, we [initialize SSE/SSE2](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L97-L114). 
+After that, we [initialize SSE/SSE2](https://github.com/fs-os/fs-os/blob/8fc50f7bd9bfeb3ef36138924b4359d5b1aefd8c/src/kernel/boot.asm#L97-L114).
 First we check if it's supported by checking `CPUID.1:EDX.SSE[bit 25]` and
 `CPUID.1:EDX.SSE2[bit 26]` (See *Vol. 1, Chapter 10.1* and *Vol. 1, Chapter
 11.1*). The `is_sse_supported` function is defined in [`src/kernel/util.asm`](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L138-L167).
@@ -75,8 +75,8 @@ If it's supported, we enable it by:
    10.5.1.2*.
 5. Set `CR4.OSXMMEXCPT[bit 10]`. See *Vol. 3, Chapter 2.5* and *Vol. 1, Chapter
    14.10*.
-   
-> **Note**  
+
+> **Note**
 > You can skip this step by setting `SSE_SUPPORT=false` in [config.mk](https://github.com/fs-os/fs-os/blob/main/config.mk).
 >
 > This is experimental and only disables basic parts of the code/compilation
@@ -87,24 +87,24 @@ the [**Model-Specific Register** (MSR) is supported](https://github.com/fs-os/fs
 and if the [**Time-Stamp Counter** (TSC) is supported](https://github.com/fs-os/fs-os/blob/c0a501462b271bc6c6ee445e24823e75bc7099db/src/kernel/util.asm#L193-L215).
 We would use the MSR for single-stepping on branches when debugging with the
 Trap Flag (`EFLAGS.TF[bit 8]`) enabled. The TSC will be passed to `handle_debug`
-by `exc_debug` when debugging. See [IDT](#IDT) bellow for more information. For
+by `exc_debug` when debugging. See [IDT](#IDT) below for more information. For
 more information on the Trap Flag, see *Vol. 1, Chapter 3.4.3.3* and *Vol. 1,
 Figure 3-8*. For more information on our use of MSR, see *Vol. 3, Chapter
 17.4.1* and *Vol. 2, description of WRMSR instruction*. For more information
 on the TSC, see *Vol. 3, Chapter 17.17*.
 
-> **Note**  
+> **Note**
 > The EFLAGS.TF (Trap Flag) and the MSR.BTF (single-step on branches) flag are
 > currently only used in [`asm_enable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L81-L111)
 > and [`asm_disable_debug`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/util.asm#L113-L136).
 > Currently (10/09/2023) this functions are not usable because the `exc_debug`
-> ISR would debug itself when returning. See [IDT](#IDT) bellow for more info.
+> ISR would debug itself when returning. See [IDT](#IDT) below for more info.
 
 If the SSE checks or the debug checks fail, a `extern` boolean (declared in
 [`src/kernel/kernel.c`](https://github.com/fs-os/fs-os/blob/b547d9b2daf0a1f58f6ff973545ca383e38219ec/src/kernel/kernel.c#L152-L165))
 is set to false. Those variables will be checked inside `kernel_main`, and the
 kernel will abort after showing an error message. See [Main function](#main-function)
-bellow.
+below.
 
 ## GDT
 
@@ -119,7 +119,7 @@ Chapter 3.5.1*.
 Each entry of the GDT contains information about a memory segment (base address,
 access rights, type, usage, etc.). The GDT entry structure is a bit complex, and
 you can find the exact layout for 32 bits [here](https://wiki.osdev.org/GDT#Segment_Descriptor).
-See also *Vol. 3, Figure 3-8* (image bellow), and *AMD Manual, Figure 4-13*.
+See also *Vol. 3, Figure 3-8* (image below), and *AMD Manual, Figure 4-13*.
 
 ![Vol. 3, Figure 3-8](https://user-images.githubusercontent.com/29655971/267068639-7b1f1e31-6ef8-4cb0-8173-206e34b9cade.png)
 
@@ -179,7 +179,7 @@ When we are done filling our GDT, we need to load it into the `GDTR` register
 instruction. However, we can't simply pass the address of our GDT to the `lgdt`
 instruction. We need to use a [**GDT descriptor**](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L98-L100)
 struct containing the GDT size (minus 1) and the GDT address. See also *Vol. 2,
-Operation of LGDT instruction* (image bellow) and *Vol. 3, Figure 2-6*.
+Operation of LGDT instruction* (image below) and *Vol. 3, Figure 2-6*.
 
 ![LGDT syntax](https://user-images.githubusercontent.com/29655971/267060354-07695608-99b0-4657-ac44-caf1e90cce66.png)
 
@@ -191,10 +191,10 @@ but we are also **dereferencing** it.
 We also need to [set the `CR0.PE` bit](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L142-L144)
 to 1 to enable protected mode (although it should be already set to 1 by the
 bootloader). See *Vol. 3, Chapter 2.5*. Then we do a [far jump](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L149-L152),
-which is just a jump to another segment. We do this jump by specifying the 
+which is just a jump to another segment. We do this jump by specifying the
 [segment](https://github.com/fs-os/fs-os/blob/59d2f9884ed262289f5f8e0f34b789d239f846c4/src/kernel/gdt.asm#L102-L103)
 (offset of the segment in the GDT), in this case kernel code. We just jump to
-the [label bellow](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L95-L96)
+the [label below](https://github.com/fs-os/fs-os/blob/39f5a20f6ccb7eebd2c2787803c117d0b8bffbca/src/kernel/gdt.asm#L95-L96)
 which just returns the `gdt_init` function to `_start`.
 
 I found an interesting video explaining how GDTs work on YouTube: [Link](https://www.youtube.com/watch?v=Wh5nPn2U_1w)
@@ -242,7 +242,7 @@ to the stack before calling `kernel_main`. The multiboot standard specifies:
 
 And as you probably know, the [i386 System V ABI](https://www.sco.com/developers/devspecs/abi386-4.pdf)
 specifies:
-> **i386 System V ABI - Registers and the Stack Frame (Page 37)**  
+> **i386 System V ABI - Registers and the Stack Frame (Page 37)**
 > Argument words are pushed onto the stack in reverse order (that is, the
 > rightmost argument in C call syntax has the highest address), preserving the
 > stack's word alignment. All incoming arguments appear on the stack, residing in
@@ -262,7 +262,7 @@ Chapter 6.2* and [OSDev wiki page](https://wiki.osdev.org/IDT).
 
 ### What is an interrupt?
 
-> **From Vol.3, Chapter 6.1**  
+> **From Vol.3, Chapter 6.1**
 > Interrupts and exceptions are events that indicate that a condition exists
 > somewhere in the system, the processor, or within the currently executing
 > program or task that requires the attention of a processor. [...]
@@ -309,8 +309,8 @@ there are usually 3 kinds of IDT Descriptors we can use:
   instruction that generated the interrupt is *not* retried).
 - **Trap-gate descriptor**: Normally used for **Exceptions**. When they return
   from the ISR, they *retry* the instruction that *generated* the exception.
-  
-See *Vol. 3, Chapter 6.11* and *Vol. 3, Figure 6-2* (image bellow).
+
+See *Vol. 3, Chapter 6.11* and *Vol. 3, Figure 6-2* (image below).
 
 ![Vol.3 Figure 6-2. IDT Gate Descriptors](https://user-images.githubusercontent.com/29655971/267732383-baf45fc5-1ae6-485f-9ba3-f2b9b3ac35b7.png)
 
@@ -343,7 +343,7 @@ static function. This function takes the vector number of the interrupt (`idx`
 in the IDT), a pointer to the procedure that will be used as ISR, and a
 `trap_gate` boolean used to determine the **Gate Type**.
 
-> **Note**  
+> **Note**
 > The order of the struct members when creating an `idt_entry` inside
 > `register_isr()` is arbitrary. The correct order is defined in the IDT header.
 
@@ -392,7 +392,7 @@ exception has an error code, it is pushed **after** the `EIP` value, so we need
 to `pop` it from the stack to get the value we are looking for (i.e. add 4 to
 `ESP`).
 
-> **Note**  
+> **Note**
 > In the future, this error code value might be passed to `handle_exception` as well.
 
 For example, if an instruction generates a "Page Fault" exception:
@@ -480,7 +480,7 @@ of the number to [2 reserved `dwords`](https://github.com/fs-os/fs-os/blob/56d41
 and pass the address of the first one to `handle_debug`. This TSC step is
 skipped if the OS was not compiled with `DEBUG` defined.
 
-> **Note**  
+> **Note**
 > GCC in 32 bit systems stores `uint64_t` values in a `lo:hi` structure. When
 > working with pointers as arguments, the address of the `lo` dword is pushed to
 > the stack. For more information, you can see an example in my [8dcc/c-stuff](https://github.com/8dcc/c-stuff/blob/main/Misc/64bit-vars-in-32bit-pc.c)
@@ -492,7 +492,7 @@ do this, we register the [`irq_pit`](https://github.com/fs-os/fs-os/blob/0a5dea3
 and [`irq_kb`](https://github.com/fs-os/fs-os/blob/0a5dea354e271b298a02f798de2d6d56a7a3fe68/src/kernel/idt.asm#L135-L147)
 procedures as ISRs of [interrupts 32 and 33](https://github.com/fs-os/fs-os/blob/18f946cb5cf8109ffd0f65ab2a8ba75c032704e2/src/kernel/idt.c#L110-L112).
 
-> **Note**  
+> **Note**
 > Keep in mind that those have been remapped in the `pic_remap()` function.
 
 ### Loading the IDT
@@ -520,7 +520,7 @@ It is a system that allows us to use **logical addresses** (also called linear
 or virtual) by using the [**Memory Management Unit**](https://wiki.osdev.org/Memory_Management_Unit) (MMU) to translate them
 into **physical addresses**.  For more information on the MMU, see [wikipedia](https://en.wikipedia.org/wiki/Memory_management_unit).
 
-<!-- TODO: Intel manual references for MMU and TLB (bellow) -->
+<!-- TODO: Intel manual references for MMU and TLB (below) -->
 
 #### Logical and physical memory
 
@@ -540,7 +540,7 @@ aligned, and are called **Page Frames**. Once we enable paging, the MMU is
 responsible for reading those tables and translating the virtual memory
 addresses to the corresponding physical address.
 
-Bellow, we will explain how these page tables and directories are loaded. We
+Below, we will explain how these page tables and directories are loaded. We
 will actually load them to the **Translation Lookaside Buffer** (TLB). This is
 the buffer that the MMU will use when calculating the physical address of each
 requested logical address.
@@ -557,7 +557,7 @@ map_block(0x2000, 0xCFF000);
 enable_paging();
 ```
 
-> **Note**  
+> **Note**
 > Both logical and physical addresses need to be page-aligned. In this case to
 > 4KiB (4096).
 
@@ -680,9 +680,9 @@ corresponding to the entry we are mapping, we convert the two-dimensional index
 (`[i][j]`) to a one-dimensional index (`[i * w + j]`) and we multiply this 1d
 index by the page size: `(cur_table * TABLE_ENTRIES + cur_entry) * PAGE_SIZE`.
 After that, we set the flags we want for the entries. In our case **Present**
-and **Read/Write**. We will be mapping 4 MiB of memory per page table. 
+and **Read/Write**. We will be mapping 4 MiB of memory per page table.
 
-> **Note**  
+> **Note**
 > Because the TLB only cares about 4KiB page frame addresses, it doesn't care
 > about bits `0..11` for getting the physical addresses, so they are used for
 > flags.
@@ -697,7 +697,7 @@ for more information.
 
 Before loading the page directory and enabling paging, we need to remove the write
 permission for the read-only pages. For example, the `.rodata` section contains
-all the string literals, and should be read-only. 
+all the string literals, and should be read-only.
 
 To get the page numbers that the `.rodata` section is using, we need the
 addresses of the start and end addresses of the section. For that, we have put
@@ -727,7 +727,7 @@ the **start of the next section**:
 
 ```
 
-> **Note**  
+> **Note**
 > We want to remove write permissions to the last page of Section A, not the
 > first page of Section B.
 
@@ -865,7 +865,7 @@ header information in case something unexpected happens and we need to debug.
 
 ## VGA
 
-> **Note:**  
+> **Note:**
 > The VGA console is currently only used to print an error if the
 > [framebuffer](#framebuffer) mode is incorrect.
 >
@@ -966,7 +966,7 @@ with the following parameters:
 - `x`: X position of the console on the screen in pixels.
 - `h`: Height of the console on the screen in pixel.
 - `w`: Width of the console on the screen in pixel.
-- `font`: A pointer to a font struct of the font we are going to use. See bellow.
+- `font`: A pointer to a font struct of the font we are going to use. See below.
 
 The first thing this function will do is initialize the main framebuffer
 console context ([`fbc_ctx`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L19-L33)
@@ -1000,7 +1000,7 @@ console when printing a line like `"test\n"`, leaving an empty line at the
 bottom. If we print that, we should shift on the next char and then continue
 printing. Not using this method also created a slight black blinking effect
 when scrolling, because it was instantly clearing and shifting the line it just
-printed. See `fbc_putchar` explanation bellow for more info.
+printed. See `fbc_putchar` explanation below for more info.
 
 Finally, the `fbc_init` function allocates the needed **entries** (one for each
 console char) using [`malloc`](#heap). The [`fbc_entry`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L12-L17)
@@ -1017,18 +1017,18 @@ For drawing the actual font characters on the screen we can use the inline
 function [`fbc_refresh_entry`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L36-L38)
 This function does the following:
 1. Get the specific `fbc_entry` of the array from the y and x parameters.
-2. Iterate the font height and width (see bellow).
+2. Iterate the font height and width (see below).
 3. Get the final position of the current font pixel on the screen:
     - Get the framebuffer console offsets (`ctx->y` and `ctx->x`)
     - Convert the position inside the framebuffer console array to pixels (array
-      position * font height). This will give us the pixel position of 
+      position * font height). This will give us the pixel position of
       the first pixel of the char on the framebuffer (not on the screen).
     - Get the current pixel offset of the font position we are trying to draw.
     - Add those 3 values to get the real screen position of the pixel we want to
       draw.
 4. Check if we should draw the current font pixel or not by calling the inline
    function [`get_font_bit`](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/font.h#L14-L18),
-   defined in `src/kernel/include/kernel/font.h` (see bellow).
+   defined in `src/kernel/include/kernel/font.h` (see below).
 
 The [font struct](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/font.h#L7-L12)
 is defined in `src/kernel/include/kernel/font.h` and it contains the width and
@@ -1061,7 +1061,7 @@ font_arr[256][] = {
 To make it easier, there are [defines](https://github.com/fs-os/fs-os/blob/2b4009c2c34c3b69752d3f41026f15d0d69a0277/src/kernel/include/fonts/font_defines.h)
 for the bytes of the font rows. You can see an example on the [main font file](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/fonts/main_font.h).
 
-> **Note**  
+> **Note**
 > The main font is currently [cozette](https://github.com/slavfox/Cozette) and
 > [bdf2c](https://github.com/pixelmatix/bdf2c) was used to convert it. Huge
 > credits to both of those repos.
@@ -1081,7 +1081,7 @@ is just a wrapper for `fbc_putchar`.  This function does the following:
       print it, it's useful to know where the line ends.
     - If the terminal isn't full, jump to the next line, if it is full,
       **store** that we want to shift the rows and stay on the last line (see
-      bellow).
+      below).
     - Reset the *x* position.
 2. Check if the char is `'\t'`, since we want to print [~](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/framebuffer_console.c#L174-L175)
    [4](https://github.com/fs-os/fs-os/blob/e659d1528d60ca8c5f89a8b7f5996284f8488580/src/kernel/include/kernel/framebuffer_console.h#L10)
@@ -1242,7 +1242,7 @@ with the [`cld`](https://www.felixcloutier.com/x86/cld) assembly instruction. Th
 is required by the [i386 System V ABI](https://www.sco.com/developers/devspecs/abi386-4.pdf)
 (This document contains really useful information):
 
-> **i386 System V ABI - Registers and the Stack Frame (Page 38)**  
+> **i386 System V ABI - Registers and the Stack Frame (Page 38)**
 > The flags register contains the system flags, such as the direction
 > flag and the carry flag. The direction flag must be set to the
 > "forward" (that is, zero) direction before entry and upon exit
@@ -1284,7 +1284,7 @@ shift, caps lock, etc.) with the [`check_special`](https://github.com/fs-os/fs-o
 static inline function. This function checks (for now) if the current key is
 shift or caps lock, and sets the specific variables to 1 if needed. It checks
 if the current key is special by comparing it with the special indexes on the
-`.special` array of the current layout (See bellow). The [`layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/include/kernel/keyboard.h#L49-L55)
+`.special` array of the current layout (See below). The [`layout`](https://github.com/fs-os/fs-os/blob/1c12be5a0aeeb447e4fe7a0367f4d3ffd5660ae1/src/kernel/include/kernel/keyboard.h#L49-L55)
 struct is defined in the keyboard header, located in `src/kernel/include/kernel/keyboard.h`.
 This layout struct contains a pointer to the default layout, the layout when
 holding shift, and an array containing the key codes of the special keys that
@@ -1374,7 +1374,7 @@ before `kb_getchar` returns any user input (this is how it's usually managed in
 modern terminals). If we [are not using](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L141-L144)
 this line buffer feature, we can [write directly](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L146)
 to the `getchar_buf` buffer instead of the line buffer (see `kb_getchar`
-explanation bellow), and we are done.
+explanation below), and we are done.
 
 So if we got [this far](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L158-L159),
 we know the following:
@@ -1383,7 +1383,7 @@ we know the following:
   if it's 0.
 - We are [getting a char](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L139-L140).
   If a program is not waiting for input (sleeping, doing something else, etc.),
-  we just ignore it. See `kb_getchar` explanation bellow.
+  we just ignore it. See `kb_getchar` explanation below.
 - We [want to wait for EOL](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L141-L144)
   (`'\n'`).
 - We [have room](https://github.com/fs-os/fs-os/blob/420a2533fc9c876a969842fed218159baf2755ea/src/kernel/keyboard.c#L155-L156)
