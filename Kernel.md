@@ -1,16 +1,5 @@
 <!-- TODO: Migrate wiki to Org-mode using `pandoc' -->
-
-# Bootloader
-This project uses the [limine](https://github.com/limine-bootloader/limine)
-bootloader and the [multiboot 1 protocol](https://www.gnu.org/software/grub/manual/multiboot/html_node/Specification.html#Specification).
-The limine repo is cloned and built with the [`limine/limine-deploy`](https://github.com/fs-os/fs-os/blob/1e979c87ce184f08dc50d9a96d6d699b4c65c514/Makefile#L90)
-make target. We only need to do this once.
-
-We need the limine bootloader binary for the final ISO. In the [`fs-os.iso`](https://github.com/fs-os/fs-os/blob/06389047f56c5b94a909e7cf0519614ea59121b9/Makefile#L64-L73)
-target, we copy 2 files, `limine/limine.sys` and `limine/limine-cd.bin`. We also
-copy the limine configuration (replacing `(GITHASH)` with the current commit)
-from `cfg/limine.cfg`, which specifies the boot protocol we are using and the
-path to the kernel binary inside the ISO.
+<!-- TODO: Fix title levels -->
 
 # Kernel
 ## Multiboot header

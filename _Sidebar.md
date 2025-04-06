@@ -1,4 +1,6 @@
 
+:warning: **OUTDATED**
+
 ### [Home](https://github.com/fs-os/fs-os/wiki)
 - [Home](https://github.com/fs-os/fs-os/wiki)
 - [Important notes](https://github.com/fs-os/fs-os/wiki#important-notes)
@@ -52,4 +54,3 @@
 ### [Apps](https://github.com/fs-os/fs-os/wiki/Apps)
 - [sh](https://github.com/fs-os/fs-os/wiki/Apps#sh)
 - [piano](https://github.com/fs-os/fs-os/wiki/Apps#piano)
-
